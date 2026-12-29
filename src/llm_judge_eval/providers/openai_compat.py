@@ -71,16 +71,20 @@ class OpenAICompatibleProvider:
         return api_key
 
     def _payload(self, system_prompt: str, user_prompt: str) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "model": self._config.model,
-            "temperature": self._config.temperature,
             "max_tokens": self._config.max_tokens,
-            "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
         }
+        # Some models answer HTTP 400 to these two, so each can be left out in the config.
+        if self._config.temperature is not None:
+            payload["temperature"] = self._config.temperature
+        if self._config.response_format != "none":
+            payload["response_format"] = {"type": self._config.response_format}
+        return payload
 
     def _post(self, payload: dict[str, Any], headers: dict[str, str]) -> httpx.Response:
         url = f"{self._config.base_url.rstrip('/')}/chat/completions"

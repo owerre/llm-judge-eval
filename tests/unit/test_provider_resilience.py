@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 from unittest.mock import patch
 
 import httpx
 import pytest
 
-from llm_judge_eval.config import ProviderConfig
+from llm_judge_eval.config import ProviderConfig, load_config
 from llm_judge_eval.providers.base import (
     MalformedJudgeOutputError,
     ProviderError,
@@ -19,6 +20,8 @@ from llm_judge_eval.providers.base import (
     parse_judge_json,
 )
 from llm_judge_eval.providers.openai_compat import OpenAICompatibleProvider
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.mark.unit
@@ -123,3 +126,26 @@ def test_openai_compat_provider_recovers_from_one_bad_reply(failure: str) -> Non
         completion = provider.complete("sys", "user")
     assert parse_judge_json(completion.content)["score"] == 4
     assert calls["n"] == (1 if failure == "null_usage" else 2)
+
+
+@pytest.mark.unit
+def test_settings_a_model_rejects_can_be_left_out() -> None:
+    sent: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    default = ProviderConfig(type="openai_compat")
+    haiku = load_config(REPO_ROOT / "configs/pairwise_haiku.yaml").provider
+    keys = {"OPENAI_API_KEY": "test-key-not-real", "ANTHROPIC_API_KEY": "test-key-not-real"}
+    with patch.dict(os.environ, keys):
+        for cfg in (default, haiku):
+            OpenAICompatibleProvider(cfg, client=client).complete("sys", "user")
+
+    assert sent[0]["temperature"] == 0.0
+    assert sent[0]["response_format"] == {"type": "json_object"}
+    assert sent[1]["model"] == "claude-haiku-5-5"
+    assert "temperature" not in sent[1]
+    assert "response_format" not in sent[1]

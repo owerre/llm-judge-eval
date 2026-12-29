@@ -20,7 +20,12 @@ class ProviderConfig(BaseModel):
     model: str = "mock-judge-v1"
     base_url: str = "https://api.openai.com/v1"
     api_key_env: str = "OPENAI_API_KEY"
-    temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    temperature: float | None = Field(
+        default=0.0, ge=0.0, le=2.0, description="None leaves it out; some models reject it"
+    )
+    response_format: Literal["json_object", "none"] = Field(
+        default="json_object", description="'none' leaves it out and relies on the prompt"
+    )
     max_tokens: int = Field(default=512, ge=32)
     timeout_seconds: float = Field(default=30.0, gt=0.0)
     max_retries: int = Field(default=3, ge=0)

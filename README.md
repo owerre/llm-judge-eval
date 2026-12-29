@@ -153,7 +153,7 @@ Yes. `make blocked-demo` replaces GPT-4 with the rule "the longer answer wins". 
 
 `votes` is optional and lets the report show how often people agree. To rate single answers instead, use `response`, `human_score` (1 to 5), and `human_pass`. Add `context` if the judge should check answers against a source; the rubric can include it with `{context}`.
 
-**2. Write a config.** Start from [`configs/pairwise_live.yaml`](configs/pairwise_live.yaml), which runs any model on the 24 `dev` questions of MT-Bench. Settings are in capitals under lowercase section names. Unknown settings are rejected, so a typo cannot silently disable a check.
+**2. Write a config.** Start from [`configs/pairwise_live.yaml`](configs/pairwise_live.yaml), which runs any model on the 24 `dev` questions of MT-Bench. [`configs/pairwise_haiku.yaml`](configs/pairwise_haiku.yaml) is the same run set up for Claude Haiku 5.5. Settings are in capitals under lowercase section names. Unknown settings are rejected, so a typo cannot silently disable a check.
 
 ```yaml
 RUBRIC_PATH: rubrics/pairwise_chat_quality_v1.yaml
@@ -167,7 +167,7 @@ gates:
   MAX_ACCURACY_REGRESSION: 0.02
 ```
 
-**3. Set the key.** Copy `.env.example` to `.env` and fill in `OPENAI_API_KEY`. Keys are read from the environment and are never written to reports.
+**3. Set the key.** Copy `.env.example` to `.env` and fill in `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY` for the Haiku config. Keys are read from the environment and are never written to reports.
 
 **4. Create a baseline, then gate against it.** Keep one baseline per judge model.
 
