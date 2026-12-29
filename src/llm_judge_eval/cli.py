@@ -1,0 +1,130 @@
+"""Command-line interface for running evaluations, baseline comparisons, and CI quality gates."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import typer
+from rich.console import Console
+from rich.table import Table
+
+from llm_judge_eval.ci import evaluate_quality_gate
+from llm_judge_eval.config import load_config
+from llm_judge_eval.logging_utils import configure_logging
+from llm_judge_eval.pipeline import run_evaluation
+from llm_judge_eval.reporting import load_report, write_artifacts
+from llm_judge_eval.rubrics import load_rubric
+from llm_judge_eval.schemas import EvaluationReport, GateDecision
+
+app = typer.Typer(
+    name="llm-judge-eval",
+    help="Calibrated LLM-as-a-Judge & CI Evaluation Harness.",
+    no_args_is_help=True,
+)
+console = Console()
+
+
+def _print_summary(report: EvaluationReport, gate: GateDecision | None = None) -> None:
+    m = report.metrics
+    table = Table(title=f"Evaluation Summary: {report.run_name} ({report.mode})")
+    table.add_column("Metric", style="bold")
+    table.add_column("Value", justify="right")
+    table.add_row("Samples", str(m.n_samples))
+    table.add_row("Accuracy", f"{m.accuracy:.4f}")
+    table.add_row("Cohen's Kappa", f"{m.cohens_kappa:.4f}")
+    if m.spearman_rho is not None:
+        table.add_row("Spearman Rho", f"{m.spearman_rho:.4f}")
+    if m.brier_score is not None:
+        table.add_row("Brier Score", f"{m.brier_score:.4f}")
+    if m.ece is not None:
+        table.add_row("ECE", f"{m.ece:.4f}")
+    if report.calibration is not None:
+        table.add_row(
+            f"Calibration ({report.calibration.method}) ECE Delta",
+            f"{report.calibration.ece_improvement:+.4f}",
+        )
+    table.add_row("Total Tokens", f"{report.usage.total_tokens:,}")
+    table.add_row("Estimated Cost (USD)", f"${report.usage.estimated_cost_usd:.4f}")
+    console.print(table)
+
+    if gate is not None:
+        style = "green bold" if gate.passed else "red bold"
+        console.print(f"\n[{style}]{gate.summary}[/{style}]")
+
+
+@app.command()
+def evaluate(
+    config: Path = typer.Option(..., "--config", "-c", help="Path to YAML evaluation config."),
+    output_dir: Path = typer.Option(
+        Path("artifacts/eval"), "--output-dir", "-o", help="Directory for JSON/Markdown reports."
+    ),
+    json_logs: bool = typer.Option(False, "--json-logs", help="Emit structured JSON logs."),
+) -> None:
+    """Run an LLM-as-a-Judge evaluation, calibration, and bias audit."""
+    cfg = load_config(config)
+    configure_logging(level=cfg.log_level, json_format=json_logs or cfg.log_json)
+    report = run_evaluation(cfg)
+    paths = write_artifacts(output_dir, report)
+    _print_summary(report)
+    console.print(f"Artifacts written: {paths['report_json']} | {paths['report_md']}")
+
+
+@app.command("ci-gate")
+def ci_gate(
+    config: Path = typer.Option(..., "--config", "-c", help="Path to YAML CI gate config."),
+    baseline: Path | None = typer.Option(
+        None, "--baseline", "-b", help="Optional baseline report.json for regression detection."
+    ),
+    output_dir: Path = typer.Option(
+        Path("artifacts/ci"), "--output-dir", "-o", help="Directory for CI artifacts."
+    ),
+    json_logs: bool = typer.Option(False, "--json-logs", help="Emit structured JSON logs."),
+) -> None:
+    """Run evaluation and enforce quality & regression gates (exits non-zero on failure)."""
+    cfg = load_config(config)
+    configure_logging(level=cfg.log_level, json_format=json_logs or cfg.log_json)
+    candidate = run_evaluation(cfg)
+    baseline_report = load_report(baseline) if baseline is not None else None
+    decision = evaluate_quality_gate(candidate, cfg.gates, baseline=baseline_report)
+    paths = write_artifacts(output_dir, candidate, gate=decision)
+    _print_summary(candidate, gate=decision)
+    console.print(f"CI artifacts written: {paths['report_md']} | {paths['gate_json']}")
+    if not decision.passed:
+        raise typer.Exit(code=1)
+
+
+@app.command()
+def compare(
+    baseline: Path = typer.Option(..., "--baseline", "-b", help="Baseline report.json path."),
+    candidate: Path = typer.Option(..., "--candidate", "-n", help="Candidate report.json path."),
+    config: Path = typer.Option(
+        Path("configs/ci_gate.yaml"), "--config", "-c", help="Config holding gate thresholds."
+    ),
+    output_dir: Path = typer.Option(
+        Path("artifacts/compare"), "--output-dir", "-o", help="Output directory for comparison."
+    ),
+) -> None:
+    """Compare two saved EvaluationReport JSON files with statistical significance testing."""
+    cfg = load_config(config)
+    base_report = load_report(baseline)
+    cand_report = load_report(candidate)
+    decision = evaluate_quality_gate(cand_report, cfg.gates, baseline=base_report)
+    paths = write_artifacts(output_dir, cand_report, gate=decision)
+    _print_summary(cand_report, gate=decision)
+    console.print(f"Comparison written: {paths['report_md']} | {paths['gate_json']}")
+    if not decision.passed:
+        raise typer.Exit(code=1)
+
+
+@app.command("inspect-rubric")
+def inspect_rubric(
+    rubric: Path = typer.Argument(..., help="Path to a YAML rubric file."),
+) -> None:
+    """Validate and display a version-controlled rubric."""
+    loaded = load_rubric(rubric)
+    console.print(
+        f"[bold]{loaded.title}[/bold] (`{loaded.id}` v{loaded.version}, mode={loaded.mode}, "
+        f"scale={loaded.scale_min}-{loaded.scale_max})"
+    )
+    for crit in loaded.criteria:
+        console.print(f"  - [cyan]{crit.name}[/cyan] (weight={crit.weight}): {crit.description}")

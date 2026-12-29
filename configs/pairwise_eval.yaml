@@ -1,0 +1,27 @@
+run_name: pairwise-bias-audit
+mode: pairwise
+rubric_path: rubrics/pairwise_helpfulness_v1.yaml
+dataset_path: datasets/pairwise_ab_human_labels.jsonl
+check_position_swap: true
+provider:
+  type: mock
+  model: mock-judge-v1
+  seed: 42
+  mock_noise_std: 0.30
+  mock_overconfidence: 1.6
+  mock_verbosity_bias: 0.20
+  mock_position_bias: 0.15
+  input_cost_per_1k_usd: 0.0025
+  output_cost_per_1k_usd: 0.01
+calibration:
+  method: none
+  n_bootstrap: 1000
+  confidence_level: 0.95
+  seed: 42
+gates:
+  min_accuracy: 0.70
+  min_cohens_kappa: 0.45
+  max_position_flip_rate: 0.25
+  max_cost_usd: 1.00
+log_level: INFO
+log_json: false

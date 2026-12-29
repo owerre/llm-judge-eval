@@ -1,0 +1,57 @@
+name: LLM Judge CI Evaluation Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  eval-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v4
+        with:
+          python-version: "3.12"
+
+      - name: Install package
+        run: |
+          uv venv .venv
+          uv pip install --python .venv/bin/python -e .
+
+      - name: Run Pointwise CI Regression Gate (Offline Reproducible)
+        run: |
+          .venv/bin/llm-judge-eval ci-gate \
+            --config configs/ci_gate.yaml \
+            --baseline baselines/baseline_report.json \
+            --output-dir artifacts/ci-pointwise \
+            --json-logs
+
+      - name: Run Pairwise Position-Bias Audit
+        run: |
+          .venv/bin/llm-judge-eval ci-gate \
+            --config configs/pairwise_eval.yaml \
+            --output-dir artifacts/ci-pairwise \
+            --json-logs
+
+      - name: Publish Report to GitHub Step Summary
+        if: always()
+        run: |
+          if [ -f artifacts/ci-pointwise/report.md ]; then
+            cat artifacts/ci-pointwise/report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f artifacts/ci-pairwise/report.md ]; then
+            printf "\n---\n\n" >> "$GITHUB_STEP_SUMMARY"
+            cat artifacts/ci-pairwise/report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload Evaluation Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: llm-judge-eval-reports
+          path: artifacts/
+          retention-days: 30

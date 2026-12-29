@@ -1,0 +1,86 @@
+"""Configuration models and YAML loader for evaluation runs and CI gates."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Literal
+
+import yaml
+from pydantic import BaseModel, Field
+
+from llm_judge_eval.schemas import CalibrationMethod, EvalMode
+
+
+class ProviderConfig(BaseModel):
+    """LLM judge provider configuration."""
+
+    type: Literal["mock", "openai_compat"] = "mock"
+    model: str = "mock-judge-v1"
+    base_url: str = "https://api.openai.com/v1"
+    api_key_env: str = "OPENAI_API_KEY"
+    temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    max_tokens: int = Field(default=512, ge=32)
+    timeout_seconds: float = Field(default=30.0, gt=0.0)
+    max_retries: int = Field(default=3, ge=0)
+    rate_limit_rps: float = Field(default=20.0, gt=0.0)
+    input_cost_per_1k_usd: float = Field(default=0.0025, ge=0.0)
+    output_cost_per_1k_usd: float = Field(default=0.01, ge=0.0)
+    # Deterministic simulation controls (used only when type == "mock")
+    seed: int = 42
+    mock_noise_std: float = Field(default=0.35, ge=0.0)
+    mock_overconfidence: float = Field(default=1.8, gt=0.0)
+    mock_verbosity_bias: float = Field(default=0.30, ge=0.0)
+    mock_position_bias: float = Field(default=0.12, ge=0.0, le=1.0)
+    mock_quality_shift: float = Field(default=0.0)
+
+
+class CalibrationConfig(BaseModel):
+    """Calibration and confidence interval settings."""
+
+    method: CalibrationMethod = "platt"
+    n_folds: int = Field(default=5, ge=2, le=20)
+    ece_bins: int = Field(default=10, ge=2, le=50)
+    n_bootstrap: int = Field(default=1000, ge=100)
+    confidence_level: float = Field(default=0.95, gt=0.5, lt=1.0)
+    seed: int = 42
+
+
+class GateThresholds(BaseModel):
+    """Configurable CI quality gate and regression thresholds."""
+
+    min_accuracy: float = Field(default=0.75, ge=0.0, le=1.0)
+    min_cohens_kappa: float = Field(default=0.45, ge=-1.0, le=1.0)
+    max_ece: float = Field(default=0.15, ge=0.0, le=1.0)
+    max_brier_score: float = Field(default=0.25, ge=0.0, le=1.0)
+    max_position_flip_rate: float = Field(default=0.25, ge=0.0, le=1.0)
+    max_accuracy_regression: float = Field(default=0.03, ge=0.0, le=1.0)
+    max_kappa_regression: float = Field(default=0.05, ge=0.0, le=1.0)
+    max_ece_regression: float = Field(default=0.05, ge=0.0, le=1.0)
+    max_cost_usd: float = Field(default=5.0, ge=0.0)
+    significance_alpha: float = Field(default=0.05, gt=0.0, lt=0.5)
+    require_significant_regression: bool = False
+
+
+class EvalConfig(BaseModel):
+    """Top-level configuration for an evaluation or CI run."""
+
+    run_name: str = "default-eval"
+    mode: EvalMode = "pointwise"
+    rubric_path: str = "rubrics/pointwise_faithfulness_v1.yaml"
+    dataset_path: str = "datasets/pointwise_qa_human_labels.jsonl"
+    consistency_trials: int = Field(default=2, ge=1, le=10)
+    check_position_swap: bool = True
+    provider: ProviderConfig = Field(default_factory=ProviderConfig)
+    calibration: CalibrationConfig = Field(default_factory=CalibrationConfig)
+    gates: GateThresholds = Field(default_factory=GateThresholds)
+    log_level: str = "INFO"
+    log_json: bool = False
+
+
+def load_config(path: str | Path) -> EvalConfig:
+    """Load and validate an EvalConfig from a YAML file."""
+    config_path = Path(path)
+    if not config_path.exists():
+        raise FileNotFoundError(f"Configuration file not found: {config_path}")
+    raw: dict[str, Any] = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+    return EvalConfig.model_validate(raw)

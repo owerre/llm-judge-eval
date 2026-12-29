@@ -1,0 +1,32 @@
+"""Statistical evaluation metrics, calibration, bias diagnostics, and significance testing."""
+
+from llm_judge_eval.stats.bias import compute_pairwise_bias, compute_pointwise_bias
+from llm_judge_eval.stats.calibration import (
+    ScoreCalibrator,
+    cross_validated_calibration,
+)
+from llm_judge_eval.stats.metrics import (
+    brier_score,
+    compute_pairwise_metrics,
+    compute_pointwise_metrics,
+    expected_calibration_error,
+)
+from llm_judge_eval.stats.significance import (
+    bootstrap_ci,
+    mcnemar_test,
+    paired_permutation_test,
+)
+
+__all__ = [
+    "ScoreCalibrator",
+    "bootstrap_ci",
+    "brier_score",
+    "compute_pairwise_bias",
+    "compute_pairwise_metrics",
+    "compute_pointwise_bias",
+    "compute_pointwise_metrics",
+    "cross_validated_calibration",
+    "expected_calibration_error",
+    "mcnemar_test",
+    "paired_permutation_test",
+]

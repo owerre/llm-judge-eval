@@ -1,0 +1,41 @@
+id: pairwise-helpfulness
+version: "1.0.0"
+mode: pairwise
+title: "Pairwise Engineering Helpfulness & Groundedness Rubric"
+scale_min: 1
+scale_max: 5
+pass_threshold: 0.50
+system_prompt: |
+  You are an impartial technical evaluator comparing Response A and Response B.
+  Ignore presentation order and do not favor longer responses unless extra detail adds real
+  technical accuracy. Return ONLY valid JSON with keys:
+  "winner" ("A", "B", or "tie"), "confidence" (float in 0.5..1.0), and "rationale" (concise string).
+user_prompt_template: |
+  Compare Response A and Response B for the prompt below.
+
+  Criteria:
+  {criteria}
+
+  Prompt:
+  {prompt}
+
+  Reference Context:
+  {context}
+
+  Response A:
+  {response_a}
+
+  Response B:
+  {response_b}
+
+  Return strictly valid JSON: {{"winner": "A"|"B"|"tie", "confidence": <0.5-1.0>, "rationale": "<short>"}}
+criteria:
+  - name: correctness
+    description: "Which response is more factually accurate and free of subtle engineering errors?"
+    weight: 0.50
+  - name: actionability
+    description: "Which response gives clearer, directly usable guidance without filler?"
+    weight: 0.30
+  - name: calibration
+    description: "Which response states uncertainty honestly instead of guessing?"
+    weight: 0.20

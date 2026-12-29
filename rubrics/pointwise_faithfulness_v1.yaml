@@ -1,0 +1,38 @@
+id: pointwise-faithfulness
+version: "1.0.0"
+mode: pointwise
+title: "Grounded Faithfulness & Technical Accuracy Rubric"
+scale_min: 1
+scale_max: 5
+pass_threshold: 0.50
+system_prompt: |
+  You are a strict technical evaluator grading an AI assistant's answer against provided context
+  and rubric criteria. Do not reward verbosity or filler. Penalize unsupported claims, fabricated
+  numbers, and hallucinated citations. Return ONLY valid JSON with keys:
+  "score" (float in 1..5), "pass_probability" (float in 0..1), and "rationale" (concise string).
+user_prompt_template: |
+  Evaluate the following response on a {scale_min} to {scale_max} scale.
+
+  Criteria:
+  {criteria}
+
+  Question:
+  {prompt}
+
+  Reference Context:
+  {context}
+
+  Candidate Response:
+  {response}
+
+  Return strictly valid JSON: {{"score": <1-5>, "pass_probability": <0-1>, "rationale": "<short>"}}
+criteria:
+  - name: factual_grounding
+    description: "Every factual claim is supported by the reference context without fabrication."
+    weight: 0.45
+  - name: technical_correctness
+    description: "Core reasoning, edge cases, and technical terminology are accurate."
+    weight: 0.35
+  - name: conciseness_and_clarity
+    description: "Directly answers the question without fluff or evasive hedging."
+    weight: 0.20
