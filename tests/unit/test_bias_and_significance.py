@@ -97,3 +97,40 @@ def test_mcnemar_and_permutation_significance() -> None:
         n_bootstrap=500,
     )
     assert ci.lower <= ci.estimate <= ci.upper
+
+
+@pytest.mark.unit
+def test_partial_verbosity_bias_false_positive_rate_under_null() -> None:
+    """With zero length bias, partial Spearman controlling for human_score stays calibrated."""
+    rng = np.random.default_rng(123)
+    false_positives = 0
+    n_runs = 100
+    for _ in range(n_runs):
+        # Dataset where human_score correlates strongly with response length
+        human_scores = rng.integers(1, 6, size=60)
+        lengths = (60 + 40 * human_scores + rng.normal(0, 25, size=60)).clip(30).astype(int)
+        # Judge has ZERO length bias: depends only on human_score + independent noise
+        judge_scores = np.clip(human_scores + rng.normal(0, 0.5, size=60), 1.0, 5.0)
+        samples = [
+            PointwiseSample(
+                sample_id=f"s-{i}",
+                prompt="q",
+                response="a" * int(lengths[i]),
+                human_score=int(human_scores[i]),
+                human_pass=bool(human_scores[i] >= 4),
+            )
+            for i in range(60)
+        ]
+        judgments = [
+            PointwiseJudgment(
+                sample_id=f"s-{i}",
+                raw_score=float(judge_scores[i]),
+                normalized_prob=0.5,
+                predicted_pass=True,
+            )
+            for i in range(60)
+        ]
+        bias = compute_pointwise_bias(samples, judgments)
+        if bias.verbosity_error_p_value is not None and bias.verbosity_error_p_value < 0.05:
+            false_positives += 1
+    assert false_positives <= 12, f"Expected ~5% FPR under null, got {false_positives}%"

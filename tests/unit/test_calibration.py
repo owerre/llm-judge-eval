@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from llm_judge_eval.stats.calibration import ScoreCalibrator, cross_validated_calibration
+from llm_judge_eval.stats.calibration import build_calibrator, cross_validated_calibration
 
 
 def _synthetic_overconfident_judge(n: int = 200, seed: int = 7) -> tuple[np.ndarray, np.ndarray]:
@@ -41,6 +41,14 @@ def test_calibration_reduces_brier_and_ece_out_of_fold(method: str) -> None:
 
 @pytest.mark.unit
 def test_unfitted_calibrator_raises() -> None:
-    cal = ScoreCalibrator(method="platt")
+    cal = build_calibrator("platt")
     with pytest.raises(RuntimeError, match="fitted"):
         cal.predict([0.5, 0.7])
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("method", ["platt", "isotonic", "temperature", "none"])
+def test_one_class_of_labels_leaves_probabilities_unchanged(method: str) -> None:
+    calibrator = build_calibrator(method).fit([0.2, 0.9], [1, 1])  # type: ignore[arg-type]
+    assert calibrator.predict([0.3]) == pytest.approx([0.3])
+    assert calibrator.parameters() == {}

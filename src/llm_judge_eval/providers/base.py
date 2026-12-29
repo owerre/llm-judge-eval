@@ -10,14 +10,12 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Protocol, TypeVar
+from typing import Any, Protocol
 
 from llm_judge_eval.logging_utils import log_event
 from llm_judge_eval.schemas import UsageStats
 
 logger = logging.getLogger("llm_judge_eval.providers")
-
-T = TypeVar("T")
 
 
 class ProviderError(RuntimeError):

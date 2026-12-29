@@ -9,7 +9,7 @@ from dotenv import find_dotenv, load_dotenv
 from rich.console import Console
 from rich.table import Table
 
-from llm_judge_eval.ci import evaluate_quality_gate
+from llm_judge_eval.ci import QualityGate
 from llm_judge_eval.config import load_config
 from llm_judge_eval.logging_utils import configure_logging
 from llm_judge_eval.pipeline import run_evaluation
@@ -88,7 +88,7 @@ def ci_gate(
     configure_logging(level=cfg.log_level, json_format=json_logs or cfg.log_json)
     candidate = run_evaluation(cfg)
     baseline_report = load_report(baseline) if baseline is not None else None
-    decision = evaluate_quality_gate(candidate, cfg.gates, baseline=baseline_report)
+    decision = QualityGate(cfg.gates).evaluate(candidate, baseline_report)
     paths = write_artifacts(output_dir, candidate, gate=decision)
     _print_summary(candidate, gate=decision)
     console.print(f"CI artifacts written: {paths['report_md']} | {paths['gate_json']}")
@@ -111,7 +111,7 @@ def compare(
     cfg = load_config(config)
     base_report = load_report(baseline)
     cand_report = load_report(candidate)
-    decision = evaluate_quality_gate(cand_report, cfg.gates, baseline=base_report)
+    decision = QualityGate(cfg.gates).evaluate(cand_report, base_report)
     paths = write_artifacts(output_dir, cand_report, gate=decision)
     _print_summary(cand_report, gate=decision)
     console.print(f"Comparison written: {paths['report_md']} | {paths['gate_json']}")

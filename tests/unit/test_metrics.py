@@ -94,3 +94,29 @@ def test_pairwise_metrics_agreement() -> None:
     m = compute_pairwise_metrics(samples, judgments, n_bootstrap=200)
     assert m.accuracy == 1.0
     assert m.cohens_kappa == 1.0
+
+
+@pytest.mark.unit
+def test_custom_pass_threshold_changes_the_verdict() -> None:
+    """A stricter threshold must turn a borderline pass into a fail."""
+    samples = [
+        PointwiseSample(sample_id="s-1", prompt="q", response="r", human_score=5, human_pass=True),
+        PointwiseSample(sample_id="s-2", prompt="q", response="r", human_score=1, human_pass=False),
+    ]
+    judgments = [
+        PointwiseJudgment(
+            sample_id="s-1", raw_score=4.0, normalized_prob=0.65, predicted_pass=False
+        ),
+        PointwiseJudgment(
+            sample_id="s-2", raw_score=2.0, normalized_prob=0.20, predicted_pass=False
+        ),
+    ]
+    # At threshold 0.5 -> s-1 passes (100% acc); at threshold 0.75 -> s-1 fails (50% acc)
+    m_half = compute_pointwise_metrics(
+        samples, judgments, use_calibrated=False, pass_threshold=0.5, n_bootstrap=100
+    )
+    m_strict = compute_pointwise_metrics(
+        samples, judgments, use_calibrated=False, pass_threshold=0.75, n_bootstrap=100
+    )
+    assert m_half.accuracy == 1.0
+    assert m_strict.accuracy == 0.5

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from llm_judge_eval.ci import evaluate_quality_gate
+from llm_judge_eval.ci import QualityGate
 from llm_judge_eval.config import load_config
 from llm_judge_eval.pipeline import run_evaluation
 from llm_judge_eval.reporting import load_report, render_markdown_report, write_artifacts
@@ -45,5 +45,5 @@ def test_pairwise_pipeline_with_position_swap_and_gate() -> None:
     assert report.bias.position_n_pairs == 40
     assert report.bias.position_flip_rate is not None
 
-    decision = evaluate_quality_gate(report, cfg.gates)
+    decision = QualityGate(cfg.gates).evaluate(report)
     assert decision.passed is True

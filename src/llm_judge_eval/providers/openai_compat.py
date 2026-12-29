@@ -31,7 +31,7 @@ class OpenAICompatibleProvider:
     ) -> None:
         self._config = config
         self._rate_limiter = TokenBucketRateLimiter(config.rate_limit_rps)
-        self._client = client
+        self._client = client if client is not None else httpx.Client()
 
     @property
     def name(self) -> str:
@@ -41,7 +41,27 @@ class OpenAICompatibleProvider:
     def model(self) -> str:
         return self._config.model
 
-    def _get_api_key(self) -> str:
+    def complete(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        *,
+        metadata: dict[str, Any] | None = None,
+    ) -> JudgeCompletion:
+        _ = metadata  # local bookkeeping such as sample ids is never sent to the API
+        headers = {"Authorization": f"Bearer {self._api_key()}"}
+        payload = self._payload(system_prompt, user_prompt)
+
+        def _request() -> JudgeCompletion:
+            self._rate_limiter.acquire()
+            start = time.perf_counter()
+            response = self._post(payload, headers)
+            latency_ms = (time.perf_counter() - start) * 1000.0
+            return self._parse(response, latency_ms)
+
+        return call_with_retries(_request, max_retries=self._config.max_retries)
+
+    def _api_key(self) -> str:
         api_key = os.environ.get(self._config.api_key_env, "").strip()
         if not api_key:
             raise ProviderError(
@@ -50,17 +70,8 @@ class OpenAICompatibleProvider:
             )
         return api_key
 
-    def complete(
-        self,
-        system_prompt: str,
-        user_prompt: str,
-        *,
-        metadata: dict[str, Any] | None = None,
-    ) -> JudgeCompletion:
-        _ = metadata
-        api_key = self._get_api_key()
-        url = f"{self._config.base_url.rstrip('/')}/chat/completions"
-        payload = {
+    def _payload(self, system_prompt: str, user_prompt: str) -> dict[str, Any]:
+        return {
             "model": self._config.model,
             "temperature": self._config.temperature,
             "max_tokens": self._config.max_tokens,
@@ -70,79 +81,60 @@ class OpenAICompatibleProvider:
                 {"role": "user", "content": user_prompt},
             ],
         }
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        }
 
-        def _request() -> JudgeCompletion:
-            self._rate_limiter.acquire()
-            start = time.perf_counter()
-            try:
-                if self._client is not None:
-                    response = self._client.post(
-                        url, json=payload, headers=headers, timeout=self._config.timeout_seconds
-                    )
-                else:
-                    with httpx.Client(timeout=self._config.timeout_seconds) as client:
-                        response = client.post(url, json=payload, headers=headers)
-            except httpx.TransportError as exc:
-                raise ProviderError(
-                    f"Network error calling judge API: {exc}", retryable=True
-                ) from exc
-
-            latency_ms = (time.perf_counter() - start) * 1000.0
-
-            if response.status_code == 429:
-                raise RateLimitError("Upstream LLM provider returned HTTP 429 rate limit")
-            if response.status_code >= 500:
-                raise ProviderError(
-                    f"Upstream LLM provider returned HTTP {response.status_code}",
-                    retryable=True,
-                )
-            if response.status_code >= 400:
-                snippet = response.text[:300]
-                raise ProviderError(
-                    f"Judge API rejected request (HTTP {response.status_code}): {snippet}",
-                    retryable=False,
-                )
-
-            try:
-                data = response.json()
-            except ValueError as exc:
-                raise ProviderError(
-                    "Judge API returned a body that is not JSON", retryable=True
-                ) from exc
-            try:
-                content = data["choices"][0]["message"]["content"]
-            except (KeyError, IndexError, TypeError) as exc:
-                raise ProviderError(
-                    f"Unexpected chat completion response structure: {exc}",
-                    retryable=False,
-                ) from exc
-
-            if not isinstance(content, str) or not content.strip():
-                raise ProviderError("Judge API returned an empty completion", retryable=True)
-
-            usage_raw = data.get("usage") or {}
-            prompt_tokens = int(usage_raw.get("prompt_tokens", 0))
-            completion_tokens = int(usage_raw.get("completion_tokens", 0))
-            total_tokens = int(usage_raw.get("total_tokens", prompt_tokens + completion_tokens))
-            cost = estimate_cost_usd(
-                prompt_tokens,
-                completion_tokens,
-                self._config.input_cost_per_1k_usd,
-                self._config.output_cost_per_1k_usd,
+    def _post(self, payload: dict[str, Any], headers: dict[str, str]) -> httpx.Response:
+        url = f"{self._config.base_url.rstrip('/')}/chat/completions"
+        try:
+            response = self._client.post(
+                url, json=payload, headers=headers, timeout=self._config.timeout_seconds
             )
-            return JudgeCompletion(
-                content=content,
-                usage=UsageStats(
-                    prompt_tokens=prompt_tokens,
-                    completion_tokens=completion_tokens,
-                    total_tokens=total_tokens,
-                    latency_ms=round(latency_ms, 2),
-                    estimated_cost_usd=round(cost, 6),
-                ),
+        except httpx.TransportError as exc:
+            raise ProviderError(f"Network error calling judge API: {exc}", retryable=True) from exc
+        if response.status_code == 429:
+            raise RateLimitError("Upstream LLM provider returned HTTP 429 rate limit")
+        if response.status_code >= 500:
+            raise ProviderError(
+                f"Upstream LLM provider returned HTTP {response.status_code}", retryable=True
             )
+        if response.status_code >= 400:
+            raise ProviderError(
+                f"Judge API rejected request (HTTP {response.status_code}): {response.text[:300]}",
+                retryable=False,
+            )
+        return response
 
-        return call_with_retries(_request, max_retries=self._config.max_retries)
+    def _parse(self, response: httpx.Response, latency_ms: float) -> JudgeCompletion:
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise ProviderError(
+                "Judge API returned a body that is not JSON", retryable=True
+            ) from exc
+        try:
+            content = data["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise ProviderError(
+                f"Unexpected chat completion response structure: {exc}", retryable=False
+            ) from exc
+        if not isinstance(content, str) or not content.strip():
+            raise ProviderError("Judge API returned an empty completion", retryable=True)
+
+        usage = data.get("usage") or {}
+        prompt_tokens = int(usage.get("prompt_tokens", 0))
+        completion_tokens = int(usage.get("completion_tokens", 0))
+        cost = estimate_cost_usd(
+            prompt_tokens,
+            completion_tokens,
+            self._config.input_cost_per_1k_usd,
+            self._config.output_cost_per_1k_usd,
+        )
+        return JudgeCompletion(
+            content=content,
+            usage=UsageStats(
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                total_tokens=int(usage.get("total_tokens", prompt_tokens + completion_tokens)),
+                latency_ms=round(latency_ms, 2),
+                estimated_cost_usd=round(cost, 6),
+            ),
+        )

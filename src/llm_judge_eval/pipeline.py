@@ -1,21 +1,34 @@
-"""High-level evaluation pipeline orchestrating datasets, rubrics, judge, calibration, and bias."""
+"""Evaluation pipelines: load the inputs, run the judge, and build the report."""
 
 from __future__ import annotations
 
 import hashlib
 import logging
+from abc import ABC, abstractmethod
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, ClassVar
 
 from pydantic import BaseModel
 
 from llm_judge_eval.config import EvalConfig
 from llm_judge_eval.datasets import load_pairwise_dataset, load_pointwise_dataset
-from llm_judge_eval.judge import JudgeEngine
+from llm_judge_eval.judge import Judge, PairwiseJudge, PointwiseJudge
 from llm_judge_eval.logging_utils import log_event
 from llm_judge_eval.providers import JudgeProvider, ProviderError, build_provider
 from llm_judge_eval.rubrics import load_rubric
-from llm_judge_eval.schemas import CalibrationSummary, EvaluationReport
+from llm_judge_eval.schemas import (
+    BiasDiagnostics,
+    CalibrationSummary,
+    ClassificationMetrics,
+    EvalMode,
+    EvaluationReport,
+    PairwiseJudgment,
+    PairwiseSample,
+    PointwiseJudgment,
+    PointwiseSample,
+)
 from llm_judge_eval.stats import (
     compute_pairwise_bias,
     compute_pairwise_metrics,
@@ -33,147 +46,189 @@ def _fingerprint(items: Sequence[BaseModel]) -> str:
     return hashlib.sha256(joined.encode("utf-8")).hexdigest()[:16]
 
 
+@dataclass(frozen=True)
+class _Analysis:
+    metrics: ClassificationMetrics
+    bias: BiasDiagnostics
+    calibration: CalibrationSummary | None = None
+
+
+class EvaluationPipeline[
+    SampleT: PointwiseSample | PairwiseSample,
+    JudgmentT: PointwiseJudgment | PairwiseJudgment,
+](ABC):
+    """Runs one evaluation. Subclasses supply the dataset, the judge, and the analysis."""
+
+    mode: ClassVar[EvalMode]
+
+    def __init__(self, config: EvalConfig, provider: JudgeProvider, root: Path) -> None:
+        self._config = config
+        self._provider = provider
+        self._rubric = load_rubric(root / config.rubric_path)
+        self._dataset_path = root / config.dataset_path
+
+    def run(self) -> EvaluationReport:
+        """Judge the dataset and return the full report."""
+        config, rubric = self._config, self._rubric
+        log_event(
+            logger,
+            logging.INFO,
+            "Starting evaluation run",
+            run_name=config.run_name,
+            mode=self.mode,
+            rubric_id=rubric.id,
+            rubric_version=rubric.version,
+            provider=self._provider.name,
+            model=self._provider.model,
+        )
+        samples = self._load_samples()
+        judgments, usage = self._build_judge().evaluate(samples)
+
+        # Samples the judge could not answer are left out of the metrics and the calibration fit.
+        # They are limited by max_parse_error_rate and count as wrong in the regression test.
+        scored = [(s, j) for s, j in zip(samples, judgments, strict=True) if j.scored]
+        if not scored:
+            raise ProviderError("The judge gave no usable answer for any sample")
+        analysis = self._analyze([s for s, _ in scored], [j for _, j in scored])
+
+        return EvaluationReport(
+            run_name=config.run_name,
+            mode=self.mode,
+            provider_name=self._provider.name,
+            model_name=self._provider.model,
+            rubric_id=rubric.id,
+            rubric_version=rubric.version,
+            dataset_path=config.dataset_path,
+            dataset_fingerprint=_fingerprint(samples),
+            rubric_fingerprint=_fingerprint([rubric]),
+            pass_threshold=rubric.pass_threshold,
+            parse_errors=sum(1 for j in judgments if j.parse_error is not None),
+            simulated_telemetry=self._provider.name == "mock",
+            metrics=analysis.metrics,
+            calibration=analysis.calibration,
+            bias=analysis.bias,
+            usage=usage,
+            pointwise_results=[j for j in judgments if isinstance(j, PointwiseJudgment)],
+            pairwise_results=[j for j in judgments if isinstance(j, PairwiseJudgment)],
+            metadata=self._metadata(),
+        )
+
+    @abstractmethod
+    def _load_samples(self) -> list[SampleT]: ...
+
+    @abstractmethod
+    def _build_judge(self) -> Judge[SampleT, JudgmentT]: ...
+
+    @abstractmethod
+    def _analyze(self, samples: list[SampleT], judgments: list[JudgmentT]) -> _Analysis: ...
+
+    @abstractmethod
+    def _metadata(self) -> dict[str, Any]: ...
+
+
+class PointwisePipeline(EvaluationPipeline[PointwiseSample, PointwiseJudgment]):
+    """Scores single responses and calibrates the pass probabilities out of fold."""
+
+    mode: ClassVar[EvalMode] = "pointwise"
+
+    def _load_samples(self) -> list[PointwiseSample]:
+        return load_pointwise_dataset(self._dataset_path)
+
+    def _build_judge(self) -> PointwiseJudge:
+        return PointwiseJudge(
+            self._provider,
+            self._rubric,
+            consistency_trials=self._config.consistency_trials,
+            max_retries=self._config.provider.max_retries,
+            max_parse_errors=self._config.max_parse_errors,
+        )
+
+    def _analyze(
+        self, samples: list[PointwiseSample], judgments: list[PointwiseJudgment]
+    ) -> _Analysis:
+        settings = self._config.calibration
+        calibration = self._calibrate(samples, judgments) if settings.method != "none" else None
+        metrics = compute_pointwise_metrics(
+            samples,
+            judgments,
+            use_calibrated=calibration is not None,
+            pass_threshold=self._rubric.pass_threshold,
+            ece_bins=settings.ece_bins,
+            n_bootstrap=settings.n_bootstrap,
+            confidence_level=settings.confidence_level,
+            seed=settings.seed,
+        )
+        return _Analysis(metrics, compute_pointwise_bias(samples, judgments), calibration)
+
+    def _calibrate(
+        self, samples: list[PointwiseSample], judgments: list[PointwiseJudgment]
+    ) -> CalibrationSummary:
+        """Write each judgment's out-of-fold probability and verdict, and return the summary."""
+        settings = self._config.calibration
+        threshold = self._rubric.pass_threshold
+        probabilities, summary, _ = cross_validated_calibration(
+            [j.normalized_prob for j in judgments],
+            [int(s.human_pass) for s in samples],
+            method=settings.method,
+            n_folds=settings.n_folds,
+            ece_bins=settings.ece_bins,
+            pass_threshold=threshold,
+            seed=settings.seed,
+        )
+        for sample, judgment, probability in zip(samples, judgments, probabilities, strict=True):
+            judgment.calibrated_prob = round(float(probability), 4)
+            judgment.predicted_pass = judgment.calibrated_prob >= threshold
+            judgment.is_correct = judgment.predicted_pass == sample.human_pass
+        return summary
+
+    def _metadata(self) -> dict[str, Any]:
+        return {"consistency_trials": self._config.consistency_trials}
+
+
+class PairwisePipeline(EvaluationPipeline[PairwiseSample, PairwiseJudgment]):
+    """Compares response pairs and audits position bias."""
+
+    mode: ClassVar[EvalMode] = "pairwise"
+
+    def _load_samples(self) -> list[PairwiseSample]:
+        return load_pairwise_dataset(self._dataset_path)
+
+    def _build_judge(self) -> PairwiseJudge:
+        return PairwiseJudge(
+            self._provider,
+            self._rubric,
+            check_position_swap=self._config.check_position_swap,
+            max_retries=self._config.provider.max_retries,
+            max_parse_errors=self._config.max_parse_errors,
+        )
+
+    def _analyze(
+        self, samples: list[PairwiseSample], judgments: list[PairwiseJudgment]
+    ) -> _Analysis:
+        settings = self._config.calibration
+        metrics = compute_pairwise_metrics(
+            samples,
+            judgments,
+            n_bootstrap=settings.n_bootstrap,
+            confidence_level=settings.confidence_level,
+            seed=settings.seed,
+        )
+        return _Analysis(metrics, compute_pairwise_bias(samples, judgments))
+
+    def _metadata(self) -> dict[str, Any]:
+        return {"check_position_swap": self._config.check_position_swap}
+
+
 def run_evaluation(
     config: EvalConfig,
     *,
     provider: JudgeProvider | None = None,
     base_dir: Path | None = None,
 ) -> EvaluationReport:
-    """Run an end-to-end pointwise or pairwise evaluation, calibration, and bias audit."""
-    root = base_dir if base_dir is not None else Path.cwd()
-    rubric_path = Path(config.rubric_path)
-    if not rubric_path.is_absolute():
-        rubric_path = root / rubric_path
-    dataset_path = Path(config.dataset_path)
-    if not dataset_path.is_absolute():
-        dataset_path = root / dataset_path
-
-    rubric = load_rubric(rubric_path)
-    active_provider = provider if provider is not None else build_provider(config.provider)
-    engine = JudgeEngine(
-        active_provider,
-        rubric,
-        max_retries=config.provider.max_retries,
-        max_parse_errors=config.max_parse_errors,
-    )
-    is_simulated = active_provider.name == "mock"
-
-    log_event(
-        logger,
-        logging.INFO,
-        "Starting evaluation run",
-        run_name=config.run_name,
-        mode=config.mode,
-        rubric_id=rubric.id,
-        rubric_version=rubric.version,
-        provider=active_provider.name,
-        model=active_provider.model,
-    )
-
-    if config.mode == "pointwise":
-        samples = load_pointwise_dataset(dataset_path)
-        fingerprint = _fingerprint(samples)
-        judgments, usage = engine.evaluate_pointwise(
-            samples, consistency_trials=config.consistency_trials
-        )
-
-        # Samples the judge could not answer are left out of the metrics and the calibration fit.
-        # They are limited by max_parse_error_rate and count as wrong in the regression test.
-        by_id = {j.sample_id: j for j in judgments if j.scored}
-        scored_samples = [s for s in samples if s.sample_id in by_id]
-        if not scored_samples:
-            raise ProviderError("The judge gave no usable answer for any sample")
-        raw_probs = [by_id[s.sample_id].normalized_prob for s in scored_samples]
-        y_true = [1 if s.human_pass else 0 for s in scored_samples]
-
-        calibration_summary: CalibrationSummary | None = None
-        if config.calibration.method != "none":
-            oof_probs, calibration_summary, _ = cross_validated_calibration(
-                raw_probs,
-                y_true,
-                method=config.calibration.method,
-                n_folds=config.calibration.n_folds,
-                ece_bins=config.calibration.ece_bins,
-                pass_threshold=rubric.pass_threshold,
-                seed=config.calibration.seed,
-            )
-            for s, cal_p in zip(scored_samples, oof_probs, strict=True):
-                j = by_id[s.sample_id]
-                j.calibrated_prob = round(float(cal_p), 4)
-                j.predicted_pass = j.calibrated_prob >= rubric.pass_threshold
-                j.is_correct = j.predicted_pass == s.human_pass
-
-        metrics = compute_pointwise_metrics(
-            scored_samples,
-            judgments,
-            use_calibrated=config.calibration.method != "none",
-            pass_threshold=rubric.pass_threshold,
-            ece_bins=config.calibration.ece_bins,
-            n_bootstrap=config.calibration.n_bootstrap,
-            confidence_level=config.calibration.confidence_level,
-            seed=config.calibration.seed,
-        )
-        bias = compute_pointwise_bias(scored_samples, judgments)
-        parse_errors = sum(1 for j in judgments if j.parse_error is not None)
-
-        return EvaluationReport(
-            run_name=config.run_name,
-            mode="pointwise",
-            provider_name=active_provider.name,
-            model_name=active_provider.model,
-            rubric_id=rubric.id,
-            rubric_version=rubric.version,
-            dataset_path=str(config.dataset_path),
-            dataset_fingerprint=fingerprint,
-            rubric_fingerprint=_fingerprint([rubric]),
-            pass_threshold=rubric.pass_threshold,
-            parse_errors=parse_errors,
-            simulated_telemetry=is_simulated,
-            metrics=metrics,
-            calibration=calibration_summary,
-            bias=bias,
-            usage=usage,
-            pointwise_results=judgments,
-            metadata={"consistency_trials": config.consistency_trials},
-        )
-
-    pw_samples = load_pairwise_dataset(dataset_path)
-    fingerprint = _fingerprint(pw_samples)
-    pw_judgments, usage = engine.evaluate_pairwise(
-        pw_samples, check_position_swap=config.check_position_swap
-    )
-    scored_ids = {j.sample_id for j in pw_judgments if j.scored}
-    scored_pairs = [s for s in pw_samples if s.sample_id in scored_ids]
-    if not scored_pairs:
-        raise ProviderError("The judge gave no usable answer for any pair")
-    scored_judgments = [j for j in pw_judgments if j.scored]
-    metrics = compute_pairwise_metrics(
-        scored_pairs,
-        scored_judgments,
-        n_bootstrap=config.calibration.n_bootstrap,
-        confidence_level=config.calibration.confidence_level,
-        seed=config.calibration.seed,
-    )
-    bias = compute_pairwise_bias(scored_pairs, scored_judgments)
-    parse_errors = sum(1 for j in pw_judgments if j.parse_error is not None)
-
-    return EvaluationReport(
-        run_name=config.run_name,
-        mode="pairwise",
-        provider_name=active_provider.name,
-        model_name=active_provider.model,
-        rubric_id=rubric.id,
-        rubric_version=rubric.version,
-        dataset_path=str(config.dataset_path),
-        dataset_fingerprint=fingerprint,
-        rubric_fingerprint=_fingerprint([rubric]),
-        pass_threshold=rubric.pass_threshold,
-        parse_errors=parse_errors,
-        simulated_telemetry=is_simulated,
-        metrics=metrics,
-        calibration=None,
-        bias=bias,
-        usage=usage,
-        pairwise_results=pw_judgments,
-        metadata={"check_position_swap": config.check_position_swap},
-    )
+    """Run the pipeline for `config.mode`. Relative paths are resolved against `base_dir`."""
+    pipeline_type = PointwisePipeline if config.mode == "pointwise" else PairwisePipeline
+    return pipeline_type(
+        config,
+        provider if provider is not None else build_provider(config.provider),
+        base_dir if base_dir is not None else Path.cwd(),
+    ).run()

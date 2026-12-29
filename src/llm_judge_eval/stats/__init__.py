@@ -3,6 +3,7 @@
 from llm_judge_eval.stats.bias import compute_pairwise_bias, compute_pointwise_bias
 from llm_judge_eval.stats.calibration import (
     ScoreCalibrator,
+    build_calibrator,
     cross_validated_calibration,
 )
 from llm_judge_eval.stats.metrics import (
@@ -21,6 +22,7 @@ __all__ = [
     "ScoreCalibrator",
     "bootstrap_ci",
     "brier_score",
+    "build_calibrator",
     "compute_pairwise_bias",
     "compute_pairwise_metrics",
     "compute_pointwise_bias",

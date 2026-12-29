@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any, Literal
 
@@ -76,6 +77,17 @@ class UsageStats(BaseModel):
     latency_ms: float = Field(default=0.0, ge=0.0)
     estimated_cost_usd: float = Field(default=0.0, ge=0.0)
 
+    @classmethod
+    def total(cls, items: Sequence[UsageStats]) -> UsageStats:
+        """Add up the usage of several calls."""
+        return cls(
+            prompt_tokens=sum(u.prompt_tokens for u in items),
+            completion_tokens=sum(u.completion_tokens for u in items),
+            total_tokens=sum(u.total_tokens for u in items),
+            latency_ms=round(sum(u.latency_ms for u in items), 2),
+            estimated_cost_usd=round(sum(u.estimated_cost_usd for u in items), 6),
+        )
+
 
 class PointwiseJudgment(BaseModel):
     """Structured output of a pointwise judge evaluation."""
@@ -93,6 +105,14 @@ class PointwiseJudgment(BaseModel):
     scored: bool = Field(default=True, description="False when the judge gave no usable answer")
     trial_scores: list[float] = Field(default_factory=list)
     usage: UsageStats = Field(default_factory=UsageStats)
+
+    @property
+    def brier_error(self) -> float | None:
+        """Squared error of the calibrated (else raw) probability, or None without a label."""
+        if self.human_pass is None:
+            return None
+        prob = self.calibrated_prob if self.calibrated_prob is not None else self.normalized_prob
+        return (prob - float(self.human_pass)) ** 2
 
 
 class PairwiseJudgment(BaseModel):
