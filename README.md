@@ -1,17 +1,40 @@
 # Calibrated LLM-as-a-Judge & CI Evaluation Harness
 
-A production-grade, statistically rigorous Python framework for **LLM-as-a-Judge evaluation**, **out-of-fold score calibration against human ground truth**, **judge bias diagnostics**, and **automated CI/CD regression gating**.
+[![CI](https://github.com/owerre/llm-judge-eval/actions/workflows/ci.yml/badge.svg)](https://github.com/owerre/llm-judge-eval/actions/workflows/ci.yml)
+[![LLM Judge CI Evaluation Gate](https://github.com/owerre/llm-judge-eval/actions/workflows/eval-gate.yml/badge.svg)](https://github.com/owerre/llm-judge-eval/actions/workflows/eval-gate.yml)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+A production-grade Python framework for **LLM-as-a-Judge evaluation**, **strict out-of-fold score calibration against human ground truth**, **position/verbosity/consistency bias diagnostics**, and **automated CI/CD regression gating**.
 
 Built for ML teams that refuse to ship prompt or model changes on vibes—or trust uncalibrated, position-biased, verbosity-biased model graders.
 
 ---
 
-## 1. Problem Statement & Motivation
+## Quick Start (30 Seconds, Offline Reproducible)
 
-LLM-as-a-Judge is widely used to scale evaluation of open-ended LLM outputs, yet raw judge scores fail in predictable, measurable ways in production:
+Requires **Python 3.12+** and [`uv`](https://docs.astral.sh/uv/). No paid API key is required for the offline evaluation and CI harness.
 
-1. **Miscalibrated confidence:** Frontier models routinely emit overconfident pass probabilities (e.g., `0.95` when empirical human agreement is `0.78`), making threshold-based alerting and routing unreliable.
-2. **Systematic judge biases:** Model graders exhibit **position bias** (favoring Response A over Response B when swapped) and **verbosity bias** (over-scoring padded, lengthy answers relative to concise ground truth).
+```bash
+git clone https://github.com/owerre/llm-judge-eval.git
+cd llm-judge-eval
+make install
+
+# Run full pointwise evaluation + 5-fold Platt calibration + bias audit
+make eval-demo
+
+# Run automated CI regression gate against baselines/baseline_report.json
+make ci-gate
+```
+
+---
+
+## Why This Exists
+
+LLM-as-a-Judge scales evaluation of open-ended outputs, yet raw judge scores fail in four predictable ways in production:
+
+1. **Miscalibrated confidence:** Frontier models emit overconfident pass probabilities (e.g., `0.95` when empirical human agreement is `0.78`), making threshold-based alerting and routing unreliable.
+2. **Systematic judge biases:** Model graders exhibit **position bias** (favoring Response A over Response B when swapped) and **verbosity bias** (over-scoring padded answers relative to concise ground truth).
 3. **Unmeasured variance:** Even at low temperature, repeated judge trials can disagree on borderline cases.
 4. **Noisy CI gates:** Comparing aggregate point estimates against a baseline without confidence intervals or paired statistical tests causes either alert fatigue (flaky CI) or silent regressions.
 
@@ -19,7 +42,7 @@ LLM-as-a-Judge is widely used to scale evaluation of open-ended LLM outputs, yet
 
 ---
 
-## 2. System Architecture & Evaluation Workflow
+## System Architecture
 
 ```mermaid
 flowchart LR
@@ -60,82 +83,84 @@ flowchart LR
 
 ---
 
-## 3. Statistical Foundations & Calibration Methodology
+## Project Structure
+
+```text
+llm-judge-eval/
+├── .github/workflows/       # CI (ruff, mypy, pytest) + Automated Eval Gate
+├── baselines/               # Versioned baseline_report.json for CI regression checks
+├── configs/                 # Pointwise, pairwise, and CI gate YAML configs
+├── datasets/                # Synthetic human-annotated pointwise (60) & pairwise (40) JSONL
+├── rubrics/                 # Version-controlled prompt templates & scoring criteria
+├── src/llm_judge_eval/
+│   ├── providers/           # JudgeProvider protocol, rate limiter, retries, Mock & OpenAI-compat
+│   ├── judge/               # Pointwise (multi-trial) & pairwise (AB/BA swap) engine
+│   ├── stats/               # Metrics, out-of-fold calibration, bias diagnostics, significance tests
+│   ├── ci/                  # Quality gates & baseline regression detection
+│   ├── reporting/           # JSON + Markdown report renderers (GitHub Step Summary ready)
+│   └── cli.py               # Typer CLI: evaluate, ci-gate, compare, inspect-rubric
+└── tests/                   # Unit, integration, and end-to-end CLI tests (Pytest)
+```
+
+---
+
+## Statistical Foundations & Calibration Methodology
 
 ### Out-of-Fold Calibration (Zero Leakage)
 Fitting a calibrator and measuring Brier/ECE on the same human-annotated split produces optimistically biased calibration metrics. `llm-judge-eval` evaluates calibration strictly via **Stratified K-Fold out-of-fold predictions** (`cross_validated_calibration`) and supports three calibrators:
 
-- **Platt Scaling (`platt`):** Fits logistic regression on judge log-odds $\text{logit}(p) = \log\frac{p}{1-p}$ to correct both slope (over/under-confidence) and intercept (systematic leniency/harshness). Best default for small-to-medium human annotation sets ($n = 50\text{–}300$).
-- **Temperature Scaling (`temperature`):** Single-parameter scaling $\sigma(\text{logit}(p) / T)$ minimizing negative log-likelihood. Lowest variance when sample size is small and judge rankings are already well-centered.
-- **Isotonic Regression (`isotonic`):** Non-parametric monotonic mapping. Expressive for non-sigmoidal miscalibration when larger human label sets ($n \ge 300$) are available.
+- **Platt Scaling (`platt`):** Fits logistic regression on judge log-odds $\text{logit}(p) = \log\frac{p}{1-p}$ to correct both slope (over/under-confidence) and intercept (systematic leniency/harshness). Recommended default for small-to-medium human annotation sets ($n = 50\text{–}300$).
+- **Temperature Scaling (`temperature`):** Single-parameter scaling $\sigma(\text{logit}(p) / T)$ minimizing negative log-likelihood. Lowest variance when sample size is small and judge rankings are already centered.
+- **Isotonic Regression (`isotonic`):** Non-parametric monotonic mapping for non-sigmoidal miscalibration when larger human label sets ($n \ge 300$) are available.
 
-### Metrics Implemented
-- **Classification & Inter-Rater Agreement:** Accuracy, Precision, Recall, F1, unweighted **Cohen's $\kappa$** (chance-adjusted binary/categorical agreement), and **Quadratic Weighted $\kappa$** (ordinal 1–5 agreement).
+### Metrics & Hypothesis Tests
+- **Classification & Inter-Rater Agreement:** Accuracy, Precision, Recall, F1, unweighted **Cohen's $\kappa$**, and **Quadratic Weighted $\kappa$** (ordinal 1–5 agreement).
 - **Rank Correlation:** **Spearman's $\rho$** and $p$-value between continuous judge scores and human ordinal ratings.
 - **Probabilistic Calibration:** **Brier Score** $\frac{1}{N}\sum (p_i - y_i)^2$ and **Expected Calibration Error (ECE)** across equal-width probability bins.
 - **Uncertainty & Regression Testing:** Percentile **Bootstrap 95% Confidence Intervals**, **Exact Two-Sided McNemar's Test** on paired binary decisions, and **Paired Sign-Flip Permutation Tests** on continuous score/probability shifts.
 
 ### Bias & Consistency Diagnostics
-- **Position Bias (Pairwise):** Every pair is optionally evaluated in both `(A, B)` and `(B, A)` order. We measure the **position flip rate** and **first-slot selection rate**, and conservatively resolve position-inconsistent verdicts to `tie`.
-- **Verbosity Bias (Pointwise):** Crucially, we report **both** $\text{Spearman}(\text{length}, \text{raw\_score})$ and **$\text{Spearman}(\text{length}, \text{judge\_score} - \text{human\_score})$**. Correlating length against *signed judge error* isolates true verbosity bias even when concise answers happen to be more accurate in a dataset.
-- **Judge Consistency:** Multi-trial exact-match rate and mean per-sample score standard deviation across repeated runs.
+- **Position Bias (Pairwise):** Evaluates pairs in both `(A, B)` and `(B, A)` order, measuring **position flip rate** and **first-slot selection rate**, resolving position-inconsistent verdicts conservatively to `tie`.
+- **Verbosity Bias (Pointwise):** Reports both $\text{Spearman}(\text{length}, \text{raw\_score})$ and **$\text{Spearman}(\text{length}, \text{judge\_score} - \text{human\_score})$** so true verbosity bias is isolated from legitimately detailed answers.
+- **Judge Consistency:** Multi-trial exact-match rate and mean per-sample score standard deviation.
 
 ---
 
-## 4. Design Decisions & Engineering Trade-Offs
+## Design Decisions & Engineering Trade-Offs
 
 | Decision | Trade-Off & Rationale |
 | :--- | :--- |
 | **Strict out-of-fold calibration** | Slightly slower than in-sample fitting, but prevents optimistic ECE/Brier reporting on small human-labeled golden sets. |
 | **Protocol-based `JudgeProvider`** | Decouples statistical evaluation from vendor SDKs. Any OpenAI-compatible API (OpenAI, vLLM, OpenRouter, Ollama) works via `httpx` with zero heavy SDK lock-in. |
-| **Deterministic `MockJudgeProvider` for CI** | Enables 100% reproducible, zero-cost offline CI testing of calibration, bias detection, and regression gates while preserving identical pipeline code paths. |
+| **Deterministic `MockJudgeProvider` for CI** | Enables 100% reproducible, zero-cost offline CI testing of calibration, bias detection, and regression gates using identical pipeline code paths. |
 | **Version-controlled YAML rubrics** | Keeps prompt templates, scoring scales, and criterion weights auditable in Git diffs alongside code and baselines. |
 | **Signed-error verbosity diagnostic** | Naive `corr(length, score)` confounds verbosity bias with legitimately detailed answers; `corr(length, judge - human)` cleanly isolates judge bias. |
 
 ---
 
-## 5. Installation & Quick Start
+## Practical Usage & Sample Output
 
-Requires **Python 3.12+**.
-
+### CLI Commands
 ```bash
-git clone https://github.com/owerre/llm-judge-eval.git
-cd llm-judge-eval
-
-# Create virtual environment and install with dev tools (using uv)
-make install
-```
-
-### Run Local Evaluation & Calibration Demo (Offline, No API Key Required)
-```bash
-make eval-demo
-```
-
-### Run Automated CI Regression Gate Against Baseline
-```bash
-make ci-gate
-```
-
-### Run Pairwise Evaluation with AB/BA Position-Swap Audit
-```bash
+# Pairwise evaluation with AB/BA position-swap bias audit
 .venv/bin/llm-judge-eval ci-gate \
   --config configs/pairwise_eval.yaml \
   --output-dir artifacts/pairwise
-```
 
-### Inspect a Versioned Rubric
-```bash
+# Compare two saved reports with McNemar & permutation significance tests
+.venv/bin/llm-judge-eval compare \
+  --baseline baselines/baseline_report.json \
+  --candidate artifacts/demo/report.json
+
+# Validate and inspect a versioned rubric
 .venv/bin/llm-judge-eval inspect-rubric rubrics/pointwise_faithfulness_v1.yaml
 ```
 
-### Running Against a Live OpenAI-Compatible Endpoint
-Copy `.env.example` to `.env`, set `OPENAI_API_KEY`, and set `provider.type: openai_compat`, `provider.base_url`, and `provider.model` in your YAML config. Credentials are read strictly from environment variables and are never stored in configs or reports.
+### Live OpenAI-Compatible Endpoints
+Copy `.env.example` to `.env`, set `OPENAI_API_KEY`, and configure `provider.type: openai_compat`, `provider.base_url`, and `provider.model` in your YAML config. Credentials are read strictly from environment variables and are never written to configs or artifacts.
 
----
-
-## 6. Sample Evaluation Report (Actual Offline Harness Run)
-
-The table below is verbatim output from running `llm-judge-eval ci-gate --config configs/ci_gate.yaml --baseline baselines/baseline_report.json` on the included 60-sample synthetic pointwise dataset (`mock-judge-v1`, 5-fold Platt calibration):
+### Sample Evaluation Report (Actual Offline Harness Run)
+Verbatim output from `llm-judge-eval ci-gate --config configs/ci_gate.yaml --baseline baselines/baseline_report.json` on the bundled 60-sample synthetic pointwise dataset (`mock-judge-v1`, 5-fold Platt calibration):
 
 ```text
 Mode: pointwise | Provider: mock (mock-judge-v1) | Rubric: pointwise-faithfulness (v1.0.0)
@@ -155,38 +180,40 @@ CI Quality Gate: PASS — All 8 quality and regression gates passed.
 | Verbosity vs Signed Error (Judge - Human) | +0.4869 | *(exposes length bias)* |
 | Multi-Trial Exact Match (2 trials) | 0.8667 | — |
 
-Notice two concrete signals caught immediately by the harness:
-1. **Calibration mattered for CI:** The raw judge's ECE (`0.1312`) exceeded the `0.12` gate, whereas 5-fold out-of-fold Platt calibration reduced ECE to `0.0916`.
-2. **Signed-error verbosity bias:** Because the synthetic dataset intentionally includes verbose incorrect answers, raw `corr(length, score)` was `-0.7236`, while `corr(length, judge - human)` was `+0.4869`—correctly surfacing the simulated judge's upward verbosity bias.
+Key signals demonstrated by the run:
+1. **Calibration mattered for CI:** Raw ECE (`0.1312`) breached the `0.12` gate; 5-fold out-of-fold Platt calibration lowered ECE to `0.0916`.
+2. **Signed-error verbosity diagnostic worked:** Because the synthetic dataset includes verbose incorrect answers, naive `corr(length, score)` was `-0.7236`, while `corr(length, judge - human)` was `+0.4869`—correctly exposing upward length bias.
 
 ---
 
-## 7. CI/CD Integration Guide (GitHub Actions)
+## CI/CD Integration (GitHub Actions)
 
-Two workflows are included in `.github/workflows/`:
+Two workflows run automatically on every push and pull request:
 
-1. **[`.github/workflows/ci.yml`](.github/workflows/ci.yml):** Runs Ruff linting, strict `mypy` type checking, and the full Pytest unit/integration/E2E suite on every push and pull request.
-2. **[`.github/workflows/eval-gate.yml`](.github/workflows/eval-gate.yml):** Runs both the pointwise regression gate (comparing against `baselines/baseline_report.json`) and the pairwise position-bias audit, publishes the formatted Markdown report directly to `$GITHUB_STEP_SUMMARY`, uploads JSON/Markdown artifacts, and **fails the build (exit code 1)** if any absolute quality threshold or regression limit is breached.
+1. **[`.github/workflows/ci.yml`](.github/workflows/ci.yml):** Enforces Ruff linting, strict `mypy` type checking, and the full Pytest unit/integration/E2E suite with coverage.
+2. **[`.github/workflows/eval-gate.yml`](.github/workflows/eval-gate.yml):** Runs both the pointwise regression gate (against `baselines/baseline_report.json`) and pairwise position-bias audit, publishes the Markdown report directly to `$GITHUB_STEP_SUMMARY`, uploads JSON/Markdown artifacts, and fails the build (exit code `1`) on any threshold breach or regression.
 
 ---
 
-## 8. Quality Assurance & Development Commands
+## Contributing & Local Development
 
 ```bash
-make lint        # Ruff lint checks
-make typecheck   # Strict mypy across src/
-make test-cov    # Unit, integration, and E2E tests with coverage
-make check       # Full local quality gate (lint + typecheck + test)
+make install                   # Create .venv and install package + dev tools
+.venv/bin/pre-commit install   # Enable Ruff + mypy pre-commit hooks
+make check                     # Run lint + strict mypy + pytest
+make test-cov                  # Run pytest with line-level coverage report
 ```
+
+Pull requests should include unit tests for any new statistical metric, calibrator, or provider adapter and pass `make check` cleanly.
 
 ---
 
-## 9. Known Limitations & Future Improvements
+## Known Limitations & Future Improvements
 
-- **Synthetic offline datasets:** The bundled JSONL datasets are synthetic engineering QA sets designed for deterministic offline validation and CI demonstrations—real production deployments should plug in domain-specific, multi-annotator human golden sets.
-- **Synchronous execution:** The current engine executes requests sequentially behind a thread-safe token-bucket rate limiter for predictable ordering and simple debugging; adding `asyncio` bounded concurrency (`httpx.AsyncClient` + semaphore) is a clean next step for 1,000+ sample suites.
-- **Multi-annotator ground truth:** Adding Fleiss' $\kappa$ / Krippendorff's $\alpha$ across multiple human labelers before fitting calibration would establish an explicit human-agreement ceiling.
-- **Slice-level gating:** Extending `GateThresholds` to enforce per-category minimum accuracy/kappa (e.g., preventing a regression in `rag` from being masked by gains in `classical_ml`).
+- **Synthetic offline datasets:** The bundled JSONL datasets are synthetic engineering QA sets designed for deterministic offline validation and CI demonstrations—production deployments should plug in domain-specific, multi-annotator human golden sets.
+- **Synchronous execution:** Requests currently run sequentially behind a thread-safe token-bucket rate limiter for deterministic ordering and straightforward debugging; adding bounded `asyncio` concurrency (`httpx.AsyncClient` + semaphore) is a natural next step for 1,000+ sample suites.
+- **Multi-annotator ground truth:** Computing Fleiss' $\kappa$ / Krippendorff's $\alpha$ across multiple human labelers before fitting calibration would establish an explicit human-agreement ceiling.
+- **Slice-level gating:** Extending `GateThresholds` to enforce per-category minimum accuracy/kappa would prevent regressions on critical slices from being masked by aggregate gains.
 
 ---
 
