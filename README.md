@@ -7,7 +7,7 @@
 
 Check an LLM judge against human votes, correct its confidence, and block pull requests that make it worse.
 
-Tested on 1,814 pairs of chat answers that real people voted on, with GPT-4 as the judge. **GPT-4 agreed with a person 67% of the time. Two people agreed with each other just as often.** Claude Haiku 5.5, a small model, came close for $1.42.
+Tested on 1,814 pairs of chat answers that real people voted on, with two judges: GPT-4 and Claude Haiku 5.5, a small and cheap model. **Both agreed with a person about 67% of the time. Two people agreed with each other just as often.**
 
 ## The problem
 
@@ -68,73 +68,64 @@ make blocked-demo   # swap in a worse judge and watch the gate block it
 
 ## Results
 
-The data is [MT-Bench](https://huggingface.co/datasets/lmsys/mt_bench_human_judgments): 80 questions with follow-ups, answers from six chat models, votes from 65 people, and GPT-4's verdicts on the same pairs. See [`datasets/mt_bench/`](datasets/mt_bench) for what was changed.
+The data is [MT-Bench](https://huggingface.co/datasets/lmsys/mt_bench_human_judgments): 80 questions with follow-ups, answers from six chat models, votes from 65 people, and GPT-4's verdicts on the same pairs. We ran Claude Haiku 5.5 on every pair ourselves. See [`datasets/mt_bench/`](datasets/mt_bench) for what was changed.
 
-### Can GPT-4 replace the voters?
+### Can a judge replace the voters?
 
-On average, yes. It agrees with a person as often as another person does.
+On average, yes. Both judges agree with a person as often as another person does.
 
 | Agreement on the 961 pairs with two or more votes | |
 | :--- | ---: |
 | Two people with each other | 67.2% |
 | GPT-4 with one person | 67.0% |
+| Haiku 5.5 with one person | 67.5% |
 
-**Why not over 80%, as in the MT-Bench paper?** Here a tie counts as an answer. Over all votes with ties left out, GPT-4 agrees with a person 86% of the time and two people agree 83% of the time.
+**Why not over 80%, as in the MT-Bench paper?** Here a tie counts as an answer. Over all votes with ties left out, GPT-4 agrees with a person 86% of the time, Haiku 85%, and two people 83%.
 
-Compared with the most common vote on all 1,814 pairs:
+### Which judge is better?
 
-| Judge | Accuracy | Cohen's kappa |
-| :--- | ---: | ---: |
-| GPT-4 | **67.2%** (64.1 to 70.0) | **0.505** (0.462 to 0.545) |
-| Rule: the longer answer wins | 47.9% | 0.200 |
+It is too close to call on accuracy. Haiku is steadier, and judging all 1,814 pairs in both orders cost **$1.42**.
 
-**Cohen's kappa** is agreement with the lucky matches removed: 0 is no better than chance and 1 is perfect. Chance alone would match about 34% of these votes, so GPT-4's 67% is about halfway from chance to perfect.
+| All 1,814 pairs, against the most common vote | GPT-4 | Haiku 5.5 | Rule: longer answer wins |
+| :--- | ---: | ---: | ---: |
+| Accuracy | 67.2% (64.1 to 70.0) | 65.6% (62.6 to 68.5) | 47.9% |
+| Cohen's kappa | 0.505 (0.462 to 0.545) | 0.477 (0.437 to 0.514) | 0.200 |
+| Verdict changes when the answers swap | 16.0% | **9.7%** | never |
+| Lean toward the longer answer (partial correlation) | 0.28 | **0.16** | |
+| Calls a tie (people: 30%) | 25% | 13% | never |
 
-### Where can it not?
+**Cohen's kappa** is agreement with the lucky matches removed: 0 is no better than chance and 1 is perfect. Chance alone would match about 34% of these votes, so 67% is about halfway from chance to perfect.
 
-- **When people are split.** GPT-4 matches the vote on 82% of pairs where every voter agreed, and on 47% where they did not. Send close calls to a person.
-- **On code and writing.** Kappa is about 0.40 there, compared with 0.55 on science questions.
-- **When the order matters.** GPT-4 changed its verdict on 16% of pairs when the two answers swapped places. Judging one order only would hide this.
-- **When one answer is longer.** At the same human vote, GPT-4 still leans toward the longer answer (partial correlation 0.28).
+The accuracy gap is 1.6 points, but the data fits anything from Haiku 4 points worse to 1 point better. The gap in changed verdicts is larger than chance.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/plots/topics-dark.svg">
-  <img src="docs/plots/topics-light.svg" alt="Cohen's kappa by topic with 95% intervals. GPT-4 ranges from 0.40 on coding and writing to 0.55 on STEM. The longer-answer rule is lower on every topic." width="620">
-</picture>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/plots/confusion-dark.svg">
-  <img src="docs/plots/confusion-light.svg" alt="What people chose against what GPT-4 chose. Most disagreements involve a tie, not opposite winners." width="620">
-</picture>
-
-When GPT-4 and people disagree, one of them called it a tie in 79% of cases. They picked opposite winners on only 7% of all pairs.
-
-### Can a small, cheap model do the job?
-
-Nearly. Claude Haiku 5.5 judged the same 1,814 pairs for **$1.42**, each in both orders.
-
-| All 1,814 pairs | GPT-4 | Haiku 5.5 |
-| :--- | ---: | ---: |
-| Accuracy | **67.2%** (64.1 to 70.0) | 65.6% (62.6 to 68.5) |
-| Cohen's kappa | **0.505** (0.462 to 0.545) | 0.477 (0.437 to 0.514) |
-| Agreement with one person (961 pairs) | 67.0% | **67.5%** |
-| Verdict changes when the answers swap | 16.0% | **9.7%** |
-| Lean toward the longer answer (partial correlation) | 0.28 | **0.16** |
-| Calls a tie (people: 30%) | **25%** | 13% |
-
-- **Accuracy is too close to call.** The gap is 1.6 points, but the data fits anything from Haiku 4 points worse to 1 point better.
-- **Haiku is steadier.** It changes its verdict with the order less often, and this difference is larger than chance.
-- **Haiku avoids ties.** On pairs where voters disagreed it matches the vote on 37%, and GPT-4 on 47%. Where every voter agreed, both match on about 82%.
-
-The two used different prompts: GPT-4 had MT-Bench's own, and Haiku had [the rubric in this repository](rubrics/pairwise_chat_quality_v1.yaml). So this compares two setups, not only two models. Haiku's verdicts are saved too, so you can check them without a key:
+The judges used different prompts: GPT-4 had MT-Bench's own, and Haiku had [the rubric in this repository](rubrics/pairwise_chat_quality_v1.yaml). So this compares two setups, not only two models. Haiku's verdicts are saved too, so you can check them without a key:
 
 ```bash
 .venv/bin/llm-judge-eval evaluate --config configs/pairwise_haiku_recorded.yaml
 ```
 
+### Where can they not?
+
+- **When people are split.** Both match the vote on about 82% of pairs where every voter agreed. Where voters disagreed, GPT-4 matches 47% and Haiku 37%. Send close calls to a person.
+- **On code and writing.** These are among the weakest topics for both, with kappa of 0.40 or less.
+- **When the order matters.** Judging one order only would hide the verdicts that change.
+- **When one answer is longer.** At the same human vote, both still lean toward the longer answer, GPT-4 more than Haiku.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/plots/topics-dark.svg">
+  <img src="docs/plots/topics-light.svg" alt="Cohen's kappa by topic with 95% intervals for GPT-4 and Haiku 5.5. Both are lowest on writing and coding, at 0.36 to 0.40. The longer-answer rule is lower than both on every topic." width="680">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/plots/confusion-dark.svg">
+  <img src="docs/plots/confusion-light.svg" alt="What people chose against what GPT-4 and Haiku 5.5 chose. Most disagreements involve a tie, not opposite winners. Haiku calls fewer ties." width="820">
+</picture>
+
+When a judge and people disagree, one of them called it a tie in 79% of cases for GPT-4 and 78% for Haiku. They picked opposite winners on only 7% and 8% of all pairs.
+
 ### Can its confidence be trusted?
 
-Not as it is. Calibration makes the judge's confidence honest: when it says 70%, people should prefer the answer about 70% of the time.
+Not as it is. This part covers GPT-4 only, because GPT-4's scores use extra pairs that Haiku has not judged. Calibration makes the judge's confidence honest: when it says 70%, people should prefer the answer about 70% of the time.
 
 Think of a weather app that says "50% chance of rain", but on those days it rains 70% of the time. Calibration learns to read its 50% as 70%. GPT-4 needs the same correction. Here its score is the share of comparisons an answer wins:
 

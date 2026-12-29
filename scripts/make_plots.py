@@ -1,4 +1,4 @@
-"""Draw the README plots from the committed baselines.
+"""Draw the README plots from the committed baselines and saved verdicts.
 
 Usage: make plots
 
@@ -17,7 +17,9 @@ from matplotlib.axes import Axes
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
 
+from llm_judge_eval.config import load_config
 from llm_judge_eval.datasets import load_pairwise_dataset
+from llm_judge_eval.pipeline import run_evaluation
 from llm_judge_eval.reporting import load_report
 from llm_judge_eval.schemas import EvaluationReport, PairwiseSample
 from llm_judge_eval.stats import bootstrap_ci
@@ -38,22 +40,35 @@ class Theme:
     grid: str
     surface: str
     judge: str
+    second: str
     other: str
     ramp: tuple[str, str]
+    second_ramp: tuple[str, str]
 
 
 LIGHT = Theme(
-    "light",
-    "#191919",
-    "#666666",
-    "#e7e7e7",
-    "#ffffff",
-    "#257de0",
-    "#f47230",
-    ("#eef5fd", "#1757ac"),
+    name="light",
+    ink="#191919",
+    muted="#666666",
+    grid="#e7e7e7",
+    surface="#ffffff",
+    judge="#6d4fd8",
+    second="#c77700",
+    other="#7a7a7a",
+    ramp=("#f2effc", "#5b3cc4"),
+    second_ramp=("#fcf3e4", "#a86200"),
 )
 DARK = Theme(
-    "dark", "#efefef", "#9c9c9c", "#303030", "#0d1117", "#338ced", "#e76624", ("#14253a", "#338ced")
+    name="dark",
+    ink="#efefef",
+    muted="#9c9c9c",
+    grid="#303030",
+    surface="#0d1117",
+    judge="#8f78f0",
+    second="#d08a1c",
+    other="#9a9a9a",
+    ramp=("#1e1a35", "#7458dc"),
+    second_ramp=("#2b2010", "#a96c10"),
 )
 
 
@@ -134,105 +149,146 @@ def plot_calibration(report: EvaluationReport, theme: Theme) -> None:
     _save(fig, "calibration", theme)
 
 
-def plot_topics(report: EvaluationReport, samples: dict[str, PairwiseSample], theme: Theme) -> None:
+def _topic_kappas(
+    report: EvaluationReport, samples: dict[str, PairwiseSample]
+) -> dict[str, tuple[float, float, float]]:
+    """Kappa per topic, with an interval that resamples whole questions."""
     code = {label: i for i, label in enumerate(LABELS)}
-    topics: dict[str, list[tuple[int, int, int, str]]] = {}
+    topics: dict[str, list[tuple[int, int, str]]] = {}
     for row in report.pairwise_results:
         s = samples[row.sample_id]
-        longer = "A" if len(s.response_a) >= len(s.response_b) else "B"
         topics.setdefault(s.category, []).append(
-            (code[s.human_preference], code[row.final_preference], code[longer], s.cluster)
+            (code[s.human_preference], code[row.final_preference], s.cluster)
         )
-    results = []
+    result = {}
     for topic, rows in topics.items():
-        truth, judge, longer_rule = (np.array([r[i] for r in rows]) for i in range(3))
         interval = bootstrap_ci(
-            truth,
-            judge,
+            np.array([r[0] for r in rows]),
+            np.array([r[1] for r in rows]),
             lambda a, b: safe_kappa(a.tolist(), b.tolist()),
-            groups=[r[3] for r in rows],
+            groups=[r[2] for r in rows],
         )
-        baseline = safe_kappa(truth.tolist(), longer_rule.tolist())
-        results.append((interval.estimate, interval.lower, interval.upper, baseline, topic))
-    results.sort()
-    y = np.arange(len(results))
-    kappa, low, high, rule = (np.array([r[i] for r in results]) for i in range(4))
+        result[topic] = (interval.estimate, interval.lower, interval.upper)
+    return result
+
+
+def _longer_rule_kappas(samples: dict[str, PairwiseSample]) -> dict[str, float]:
+    topics: dict[str, tuple[list[str], list[str]]] = {}
+    for s in samples.values():
+        truth, longer = topics.setdefault(s.category, ([], []))
+        truth.append(s.human_preference)
+        longer.append("A" if len(s.response_a) >= len(s.response_b) else "B")
+    return {topic: safe_kappa(truth, longer) for topic, (truth, longer) in topics.items()}
+
+
+def plot_topics(
+    gpt4: EvaluationReport,
+    haiku: EvaluationReport,
+    samples: dict[str, PairwiseSample],
+    theme: Theme,
+) -> None:
+    first, second = _topic_kappas(gpt4, samples), _topic_kappas(haiku, samples)
+    rule = _longer_rule_kappas(samples)
+    topics = sorted(first, key=lambda topic: first[topic][0])
+    y = np.arange(len(topics))
 
     fig, ax = _panel(
         theme,
-        (7.4, 4.6),
-        "GPT-4 is weakest on code and writing",
+        (7.4, 6.2),
+        "Both judges are weakest on code and writing",
         "Agreement with people beyond chance (Cohen's kappa), with 95% intervals",
     )
-    ax.hlines(y, low, high, color=theme.judge, linewidth=2, alpha=0.55, zorder=2)
-    ax.scatter(kappa, y, s=80, color=theme.judge, edgecolor=theme.surface, label="GPT-4", zorder=3)
+    for kappas, shift, color, marker, label in (
+        (first, 0.17, theme.judge, "o", "GPT-4"),
+        (second, -0.17, theme.second, "D", "Haiku 5.5"),
+    ):
+        value, low, high = (np.array([kappas[t][i] for t in topics]) for i in range(3))
+        ax.hlines(y + shift, low, high, color=color, linewidth=2, alpha=0.55, zorder=2)
+        ax.scatter(
+            value,
+            y + shift,
+            s=72 if marker == "o" else 52,
+            marker=marker,
+            color=color,
+            edgecolor=theme.surface,
+            label=label,
+            zorder=3,
+        )
+        for i, topic in enumerate(topics):
+            ax.annotate(
+                f"{kappas[topic][0]:.2f}",
+                (high[i], i + shift),
+                xytext=(6, 0),
+                textcoords="offset points",
+                va="center",
+                color=theme.ink,
+                fontsize=9,
+            )
     ax.scatter(
-        rule,
+        [rule[t] for t in topics],
         y,
-        s=64,
+        s=56,
         marker="s",
         color=theme.other,
         edgecolor=theme.surface,
         label="Rule: the longer answer wins",
         zorder=3,
     )
-    for i, value in enumerate(kappa):
-        ax.annotate(
-            f"{value:.2f}",
-            (value, i),
-            xytext=(0, 8),
-            textcoords="offset points",
-            ha="center",
-            color=theme.ink,
-            fontsize=9,
-        )
-    ax.set_yticks(y, [r[4].capitalize() if r[4] != "stem" else "STEM" for r in results])
+    ax.set_yticks(y, [t.capitalize() if t != "stem" else "STEM" for t in topics])
     ax.tick_params(axis="y", labelcolor=theme.ink)
-    ax.set(xlim=(min(-0.02, rule.min() - 0.03), 0.8), ylim=(-0.6, len(results) - 0.3))
+    ax.set(xlim=(min(-0.02, min(rule.values()) - 0.03), 0.8), ylim=(-0.6, len(topics) - 0.4))
     ax.grid(axis="x", color=theme.grid, linewidth=0.8)
     ax.set_xlabel("0 = no better than chance, 1 = perfect", color=theme.muted)
     fig.legend(
-        loc="outside lower center", ncols=2, frameon=False, labelcolor=theme.ink, fontsize=10
+        loc="outside lower center", ncols=3, frameon=False, labelcolor=theme.ink, fontsize=10
     )
     _save(fig, "topics", theme)
 
 
 def plot_confusion(
-    report: EvaluationReport, samples: dict[str, PairwiseSample], theme: Theme
+    reports: dict[str, EvaluationReport], samples: dict[str, PairwiseSample], theme: Theme
 ) -> None:
-    counts = np.zeros((3, 3))
-    for row in report.pairwise_results:
-        truth = samples[row.sample_id].human_preference
-        counts[LABELS.index(truth), LABELS.index(row.final_preference)] += 1
-    share = counts / counts.sum(axis=1, keepdims=True)
-    fig, ax = _panel(
-        theme,
-        (6.0, 4.6),
-        "When GPT-4 is wrong, a tie is usually involved",
-        "Each row adds up to 100% of the pairs with that human result",
+    fig, axes = plt.subplots(
+        1, len(reports), figsize=(9.6, 4.8), layout="constrained", facecolor=theme.surface
     )
-    ramp = LinearSegmentedColormap.from_list("judge", theme.ramp)
-    ax.pcolormesh(share, cmap=ramp, vmin=0, vmax=1, edgecolors=theme.surface, linewidth=3)
-    for i in range(3):
-        for j in range(3):
-            dark_cell = theme is DARK or share[i, j] > 0.6
-            ink = "#ffffff" if dark_cell else theme.ink
-            ax.text(j + 0.5, i + 0.45, f"{share[i, j]:.0%}", ha="center", color=ink, fontsize=15)
-            ax.text(
-                j + 0.5,
-                i + 0.7,
-                f"{int(counts[i, j])} pairs",
-                ha="center",
-                color=ink,
-                fontsize=9,
-            )
-    ax.invert_yaxis()
+    fig.suptitle(
+        "When a judge is wrong, a tie is usually involved",
+        x=0.01,
+        ha="left",
+        color=theme.ink,
+        fontsize=13,
+        fontweight="bold",
+    )
     ticks = [0.5, 1.5, 2.5]
-    ax.set_xticks(ticks, ["A", "B", "Tie"])
-    ax.set_yticks(ticks, ["A", "B", "Tie"])
-    ax.tick_params(labelcolor=theme.ink)
-    ax.set_xlabel("GPT-4 chose", color=theme.muted)
-    ax.set_ylabel("People chose", color=theme.muted)
+    ramps = (theme.ramp, theme.second_ramp)
+    for ax, (name, report), colors in zip(axes, reports.items(), ramps, strict=True):
+        ramp = LinearSegmentedColormap.from_list(name, colors)
+        counts = np.zeros((3, 3))
+        for row in report.pairwise_results:
+            truth = samples[row.sample_id].human_preference
+            counts[LABELS.index(truth), LABELS.index(row.final_preference)] += 1
+        share = counts / counts.sum(axis=1, keepdims=True)
+        ax.set_facecolor(theme.surface)
+        ax.spines[:].set_visible(False)
+        ax.pcolormesh(share, cmap=ramp, vmin=0, vmax=1, edgecolors=theme.surface, linewidth=3)
+        for i in range(3):
+            for j in range(3):
+                dark_cell = theme is DARK or share[i, j] > 0.6
+                ink = "#ffffff" if dark_cell else theme.ink
+                ax.text(j + 0.5, i + 0.5, f"{share[i, j]:.0%}", ha="center", color=ink, fontsize=15)
+                pairs = f"{int(counts[i, j])} pairs"
+                ax.text(j + 0.5, i + 0.74, pairs, ha="center", color=ink, fontsize=9)
+        ax.invert_yaxis()
+        ax.set_xticks(ticks, ["A", "B", "Tie"])
+        ax.set_yticks(ticks, ["A", "B", "Tie"])
+        ax.tick_params(length=0, labelcolor=theme.ink)
+        ax.set_xlabel(f"{name} chose", color=theme.ink, fontsize=11)
+    axes[0].set_ylabel("People chose", color=theme.ink, fontsize=11)
+    fig.supxlabel(
+        "Each row adds up to 100% of the pairs with that human result",
+        color=theme.muted,
+        fontsize=10,
+    )
     _save(fig, "confusion", theme)
 
 
@@ -243,12 +299,15 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     pairwise = load_report(ROOT / "baselines/pairwise_gpt4.json")
     pointwise = load_report(ROOT / "baselines/pointwise_gpt4.json")
+    haiku = run_evaluation(
+        load_config(ROOT / "configs/pairwise_haiku_recorded.yaml"), base_dir=ROOT
+    )
     dataset = load_pairwise_dataset(ROOT / "datasets/mt_bench/pairwise.jsonl")
     samples = {s.sample_id: s for s in dataset}
     for theme in (LIGHT, DARK):
         plot_calibration(pointwise, theme)
-        plot_topics(pairwise, samples, theme)
-        plot_confusion(pairwise, samples, theme)
+        plot_topics(pairwise, haiku, samples, theme)
+        plot_confusion({"GPT-4": pairwise, "Haiku 5.5": haiku}, samples, theme)
 
 
 if __name__ == "__main__":
