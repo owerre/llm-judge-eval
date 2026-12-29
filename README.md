@@ -86,6 +86,8 @@ Compared with the most common vote on all 1,814 pairs:
 | GPT-4 | **67.2%** (64.1 to 70.0) | **0.505** (0.462 to 0.545) |
 | Rule: the longer answer wins | 47.9% | 0.200 |
 
+**Cohen's kappa** is agreement with the lucky matches removed: 0 is no better than chance and 1 is perfect. Chance alone would match about 34% of these votes, so GPT-4's 67% is about halfway from chance to perfect.
+
 ### Where can it not?
 
 - **When people are split.** GPT-4 matches the vote on 82% of pairs where every voter agreed, and on 47% where they did not. Send close calls to a person.
