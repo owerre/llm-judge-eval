@@ -113,6 +113,7 @@ def cross_validated_calibration(
     method: CalibrationMethod = "platt",
     n_folds: int = 5,
     ece_bins: int = 10,
+    pass_threshold: float = 0.5,
     seed: int = 42,
 ) -> tuple[np.ndarray, CalibrationSummary, ScoreCalibrator]:
     """Evaluate judge calibration using strict Stratified K-Fold out-of-fold predictions.
@@ -140,8 +141,8 @@ def cross_validated_calibration(
     cal_brier = brier_score(y.tolist(), oof_probs.tolist())
     raw_ece = expected_calibration_error(y.tolist(), p.tolist(), n_bins=ece_bins)
     cal_ece = expected_calibration_error(y.tolist(), oof_probs.tolist(), n_bins=ece_bins)
-    raw_acc = float(np.mean((p >= 0.5).astype(int) == y))
-    cal_acc = float(np.mean((oof_probs >= 0.5).astype(int) == y))
+    raw_acc = float(np.mean((p >= pass_threshold).astype(int) == y))
+    cal_acc = float(np.mean((oof_probs >= pass_threshold).astype(int) == y))
 
     summary = CalibrationSummary(
         method=method,

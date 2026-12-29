@@ -27,15 +27,16 @@ def render_markdown_report(
     """Render a concise, structured Markdown report suitable for PR comments or Step Summaries."""
     m = report.metrics
     u = report.usage
+    sim_tag = " *(simulated offline telemetry)*" if report.simulated_telemetry else ""
     lines: list[str] = [
         f"# LLM-as-a-Judge Evaluation Report — `{report.run_name}`",
         "",
         f"- **Mode:** `{report.mode}` | **Provider:** "
         f"`{report.provider_name}` (`{report.model_name}`)",
         f"- **Rubric:** `{report.rubric_id}` (`v{report.rubric_version}`) | "
-        f"**Samples:** `{m.n_samples}`",
+        f"**Samples:** `{m.n_samples}` (parse errors: `{report.parse_errors}`)",
         f"- **Telemetry:** `{u.total_tokens:,}` tokens | `{u.latency_ms:.1f}` ms total | "
-        f"`${u.estimated_cost_usd:.4f}` est. USD",
+        f"`${u.estimated_cost_usd:.4f}` est. USD{sim_tag}",
         "",
     ]
 
@@ -56,8 +57,7 @@ def render_markdown_report(
             base = _fmt_opt(c.baseline)
             delta = "n/a" if c.delta is None else f"{c.delta:+.4f}"
             lines.append(
-                f"| `{c.name}` | **{st}** | {c.actual:.4f} | "
-                f"{c.threshold:.4f} | {base} | {delta} |"
+                f"| `{c.name}` | **{st}** | {c.actual:.4f} | {c.threshold:.4f} | {base} | {delta} |"
             )
         lines.append("")
         if gate.significance:
@@ -100,9 +100,12 @@ def render_markdown_report(
     if report.calibration is not None:
         cal = report.calibration
         acc_delta = cal.calibrated_accuracy - cal.raw_accuracy
+        params_str = ", ".join(f"{k}={v}" for k, v in cal.parameters.items()) or "none"
         lines.extend(
             [
                 f"## Out-of-Fold Calibration (`{cal.method}`, {cal.n_folds}-fold CV)",
+                "",
+                f"Fitted full-data parameters: `{params_str}`",
                 "",
                 "| Metric | Raw Judge | Calibrated Judge | Improvement |",
                 "| :--- | ---: | ---: | ---: |",
@@ -129,7 +132,7 @@ def render_markdown_report(
             f"| Position Swap Flip Rate (n={b.position_n_pairs}) | {flip_val} |",
             f"| First-Slot Selection Rate | {_fmt_opt(b.position_first_slot_rate)} |",
             f"| Verbosity vs Raw Score Spearman | {_fmt_opt(b.verbosity_score_spearman)} |",
-            f"| Verbosity vs Signed Error (Judge - Human) | {err_rho} |",
+            f"| Verbosity Partial Spearman (controlling for human score) | {err_rho} |",
             f"| Multi-Trial Exact Match (trials={b.consistency_n_trials}) | {exact_match} |",
             f"| Multi-Trial Mean Score Std | {_fmt_opt(b.consistency_mean_std)} |",
             "",

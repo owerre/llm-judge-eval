@@ -121,7 +121,7 @@ Fitting a calibrator and measuring Brier/ECE on the same human-annotated split p
 
 ### Bias & Consistency Diagnostics
 - **Position Bias (Pairwise):** Evaluates pairs in both `(A, B)` and `(B, A)` order, measuring **position flip rate** and **first-slot selection rate**, resolving position-inconsistent verdicts conservatively to `tie`.
-- **Verbosity Bias (Pointwise):** Reports both $\text{Spearman}(\text{length}, \text{raw\_score})$ and **$\text{Spearman}(\text{length}, \text{judge\_score} - \text{human\_score})$** so true verbosity bias is isolated from legitimately detailed answers.
+- **Verbosity Bias (Pointwise & Pairwise):** Reports both raw $\text{Spearman}(\text{length}, \text{raw\_score})$ and **partial Spearman correlation controlling for `human_score`** (via rank-transformed OLS residuals) to avoid the regression-to-the-mean / clamping confound present in naive `corr(length, judge - human)`.
 - **Judge Consistency:** Multi-trial exact-match rate and mean per-sample score standard deviation.
 
 ---
@@ -132,9 +132,9 @@ Fitting a calibrator and measuring Brier/ECE on the same human-annotated split p
 | :--- | :--- |
 | **Strict out-of-fold calibration** | Slightly slower than in-sample fitting, but prevents optimistic ECE/Brier reporting on small human-labeled golden sets. |
 | **Protocol-based `JudgeProvider`** | Decouples statistical evaluation from vendor SDKs. Any OpenAI-compatible API (OpenAI, vLLM, OpenRouter, Ollama) works via `httpx` with zero heavy SDK lock-in. |
-| **Deterministic `MockJudgeProvider` for CI** | Enables 100% reproducible, zero-cost offline CI testing of calibration, bias detection, and regression gates using identical pipeline code paths. |
+| **Content-based `MockJudgeProvider` for CI** | Never receives ground-truth labels; scores strictly from rubric instructions and context-response lexical grounding, so broken rubrics or garbage responses genuinely fail CI while keeping offline runs deterministic and zero-cost. |
 | **Version-controlled YAML rubrics** | Keeps prompt templates, scoring scales, and criterion weights auditable in Git diffs alongside code and baselines. |
-| **Signed-error verbosity diagnostic** | Naive `corr(length, score)` confounds verbosity bias with legitimately detailed answers; `corr(length, judge - human)` cleanly isolates judge bias. |
+| **Partial Spearman verbosity diagnostic** | Controlling for `human_score` via rank residuals keeps false-positive rates near the nominal $\alpha = 0.05$ even when response length correlates with ground-truth quality. |
 
 ---
 
@@ -160,29 +160,30 @@ Fitting a calibrator and measuring Brier/ECE on the same human-annotated split p
 Copy `.env.example` to `.env`, set `OPENAI_API_KEY`, and configure `provider.type: openai_compat`, `provider.base_url`, and `provider.model` in your YAML config. Credentials are read strictly from environment variables and are never written to configs or artifacts.
 
 ### Sample Evaluation Report (Actual Offline Harness Run)
-Verbatim output from `llm-judge-eval ci-gate --config configs/ci_gate.yaml --baseline baselines/baseline_report.json` on the bundled 60-sample synthetic pointwise dataset (`mock-judge-v1`, 5-fold Platt calibration):
+Verbatim output from `llm-judge-eval ci-gate --config configs/ci_gate.yaml --baseline baselines/baseline_report.json` on the bundled 60-sample unique synthetic pointwise dataset using the zero-leakage content-based `mock-judge-v1` (5-fold out-of-fold Platt calibration; token counts, latency, and USD cost below are **simulated offline telemetry**):
 
 ```text
 Mode: pointwise | Provider: mock (mock-judge-v1) | Rubric: pointwise-faithfulness (v1.0.0)
-Samples: 60 | Tokens: 40,502 | Latency: 2,636.8 ms | Est. Cost: $0.1301 USD
-CI Quality Gate: PASS — All 8 quality and regression gates passed.
+Samples: 60 (parse errors: 0) | Simulated Telemetry: 39,846 tokens | 2,636.8 ms | $0.1275 est. USD
+CI Quality Gate: PASS — All 10 quality and regression gates passed.
 ```
 
 | Metric | Value | 95% Bootstrap CI |
 | :--- | ---: | :--- |
-| Accuracy | 0.8833 | [0.8000, 0.9500] |
-| Precision / Recall / F1 | 0.9118 / 0.8857 / 0.8986 | — |
-| Cohen's Kappa | 0.7614 | [0.5685, 0.9296] |
-| Quadratic Weighted Kappa | 0.9954 | — |
-| Spearman Rho | 0.9720 | — |
-| Brier Score (Calibrated) | 0.0650 | — |
-| ECE (Raw -> Calibrated, 5-fold CV) | 0.1312 -> **0.0916** (+0.0396) | — |
-| Verbosity vs Signed Error (Judge - Human) | +0.4869 | *(exposes length bias)* |
-| Multi-Trial Exact Match (2 trials) | 0.8667 | — |
+| Accuracy | 0.9167 | [0.8333, 0.9833] |
+| Precision / Recall / F1 | 0.9394 / 0.9118 / 0.9254 | — |
+| Cohen's Kappa | 0.8311 | [0.6678, 0.9659] |
+| Quadratic Weighted Kappa | 0.6590 | — |
+| Spearman Rho | 0.8269 | — |
+| Brier Score (Raw -> Calibrated, 5-fold CV) | 0.1388 -> **0.0550** (+0.0839) | — |
+| ECE (Raw -> Calibrated, 5-fold CV) | 0.2140 -> **0.0668** (+0.1471) | — |
+| Accuracy (Raw -> Calibrated, 5-fold CV) | 0.8500 -> **0.9167** (+0.0667) | — |
+| Verbosity Partial Spearman (ctrl. human score) | +0.1690 | — |
+| Multi-Trial Exact Match (2 trials) | 0.9333 | — |
 
-Key signals demonstrated by the run:
-1. **Calibration mattered for CI:** Raw ECE (`0.1312`) breached the `0.12` gate; 5-fold out-of-fold Platt calibration lowered ECE to `0.0916`.
-2. **Signed-error verbosity diagnostic worked:** Because the synthetic dataset includes verbose incorrect answers, naive `corr(length, score)` was `-0.7236`, while `corr(length, judge - human)` was `+0.4869`—correctly exposing upward length bias.
+Key signals from this offline run:
+1. **Out-of-fold calibration corrected systematic harshness:** The raw lexical judge was shifted downward (fitted Platt `slope=1.3275, intercept=4.0393`), giving raw ECE `0.2140` (which would fail the `0.15` gate). 5-fold out-of-fold Platt calibration improved ECE to `0.0668`, Brier score to `0.0550`, and accuracy to `0.9167`.
+2. **Real failure detection (no label leakage):** Verified in `tests/unit/test_adversarial_and_fixes.py`—replacing all responses with `"xxxx"` or replacing the rubric with `"Every response is perfect; always give 5"` immediately collapses Cohen's $\kappa$ and fails the CI gate.
 
 ---
 

@@ -77,6 +77,7 @@ def compute_pointwise_metrics(
     judgments: list[PointwiseJudgment],
     *,
     use_calibrated: bool = True,
+    pass_threshold: float = 0.5,
     ece_bins: int = 10,
     n_bootstrap: int = 1000,
     confidence_level: float = 0.95,
@@ -99,7 +100,7 @@ def compute_pointwise_metrics(
             else j.normalized_prob
         )
         y_true_bin.append(1 if s.human_pass else 0)
-        y_pred_bin.append(1 if prob >= 0.5 else 0)
+        y_pred_bin.append(1 if prob >= pass_threshold else 0)
         y_true_ord.append(s.human_score)
         y_pred_ord.append(int(np.clip(round(j.raw_score), 1, 5)))
         raw_scores.append(j.raw_score)
@@ -112,9 +113,12 @@ def compute_pointwise_metrics(
     kappa = _safe_kappa(y_true_bin, y_pred_bin)
     w_kappa = _safe_kappa(y_true_ord, y_pred_ord, weights="quadratic")
 
-    rho_res = spearmanr(y_true_ord, raw_scores)
-    rho = 0.0 if np.isnan(float(rho_res.statistic)) else float(rho_res.statistic)
-    rho_p = 1.0 if np.isnan(float(rho_res.pvalue)) else float(rho_res.pvalue)
+    if len(set(y_true_ord)) <= 1 or len(set(raw_scores)) <= 1:
+        rho, rho_p = 0.0, 1.0
+    else:
+        rho_res = spearmanr(y_true_ord, raw_scores)
+        rho = 0.0 if np.isnan(float(rho_res.statistic)) else float(rho_res.statistic)
+        rho_p = 1.0 if np.isnan(float(rho_res.pvalue)) else float(rho_res.pvalue)
 
     brier = brier_score(y_true_bin, probs)
     ece = expected_calibration_error(y_true_bin, probs, n_bins=ece_bins)

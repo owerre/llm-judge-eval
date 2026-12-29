@@ -1,6 +1,6 @@
 {
   "report_version": "1.0",
-  "generated_at": "2026-12-29T03:28:47.288434+00:00",
+  "generated_at": "2026-12-29T04:03:28.303316+00:00",
   "run_name": "ci-offline-regression-gate",
   "mode": "pointwise",
   "provider_name": "mock",
@@ -8,29 +8,33 @@
   "rubric_id": "pointwise-faithfulness",
   "rubric_version": "1.0.0",
   "dataset_path": "datasets/pointwise_qa_human_labels.jsonl",
+  "dataset_fingerprint": "2c4bf7a0630334a2",
+  "pass_threshold": 0.5,
+  "parse_errors": 0,
+  "simulated_telemetry": true,
   "metrics": {
     "n_samples": 60,
-    "accuracy": 0.8833,
-    "precision": 0.9118,
-    "recall": 0.8857,
-    "f1": 0.8986,
-    "cohens_kappa": 0.7614,
-    "weighted_kappa": 0.9954,
-    "spearman_rho": 0.972,
+    "accuracy": 0.9167,
+    "precision": 0.9394,
+    "recall": 0.9118,
+    "f1": 0.9254,
+    "cohens_kappa": 0.8311,
+    "weighted_kappa": 0.659,
+    "spearman_rho": 0.8269,
     "spearman_p_value": 0.0,
-    "brier_score": 0.065,
-    "ece": 0.0916,
+    "brier_score": 0.055,
+    "ece": 0.0668,
     "accuracy_ci": {
-      "estimate": 0.8833,
-      "lower": 0.8,
-      "upper": 0.95,
+      "estimate": 0.9167,
+      "lower": 0.8333,
+      "upper": 0.9833,
       "confidence_level": 0.95,
       "n_bootstrap": 1000
     },
     "kappa_ci": {
-      "estimate": 0.7614,
-      "lower": 0.5685,
-      "upper": 0.9296,
+      "estimate": 0.8311,
+      "lower": 0.6678,
+      "upper": 0.9659,
       "confidence_level": 0.95,
       "n_bootstrap": 1000
     }
@@ -38,1177 +42,1417 @@
   "calibration": {
     "method": "platt",
     "n_folds": 5,
-    "raw_brier": 0.0643,
-    "calibrated_brier": 0.065,
-    "raw_ece": 0.1312,
-    "calibrated_ece": 0.0916,
-    "raw_accuracy": 0.9,
-    "calibrated_accuracy": 0.8833,
-    "brier_improvement": -0.0008,
-    "ece_improvement": 0.0396,
+    "raw_brier": 0.1388,
+    "calibrated_brier": 0.055,
+    "raw_ece": 0.214,
+    "calibrated_ece": 0.0668,
+    "raw_accuracy": 0.85,
+    "calibrated_accuracy": 0.9167,
+    "brier_improvement": 0.0839,
+    "ece_improvement": 0.1471,
     "parameters": {
-      "slope": 1.5198,
-      "intercept": 0.9426
+      "slope": 1.3275,
+      "intercept": 4.0393
     }
   },
   "bias": {
     "position_flip_rate": null,
     "position_first_slot_rate": null,
     "position_n_pairs": 0,
-    "verbosity_score_spearman": -0.7236,
-    "verbosity_score_p_value": 0.0,
-    "verbosity_error_spearman": 0.4869,
-    "verbosity_error_p_value": 8e-05,
-    "consistency_exact_match": 0.8667,
-    "consistency_mean_std": 0.138,
+    "verbosity_score_spearman": -0.1411,
+    "verbosity_score_p_value": 0.282223,
+    "verbosity_error_spearman": 0.169,
+    "verbosity_error_p_value": 0.200595,
+    "consistency_exact_match": 0.9333,
+    "consistency_mean_std": 0.0843,
     "consistency_n_trials": 2
   },
   "usage": {
-    "prompt_tokens": 36662,
-    "completion_tokens": 3840,
-    "total_tokens": 40502,
+    "prompt_tokens": 36126,
+    "completion_tokens": 3720,
+    "total_tokens": 39846,
     "latency_ms": 2636.82,
-    "estimated_cost_usd": 0.130076
+    "estimated_cost_usd": 0.127528
   },
   "pointwise_results": [
     {
       "sample_id": "pw-001",
-      "raw_score": 4.915,
-      "normalized_prob": 0.9821,
-      "calibrated_prob": 0.9997,
+      "raw_score": 3.09,
+      "normalized_prob": 0.5713,
+      "calibrated_prob": 0.985,
       "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=5.00, p_pass=0.989).",
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.19, p_pass=0.647).",
+      "parse_error": null,
       "trial_scores": [
-        5.0,
-        4.83
+        3.19,
+        2.99
       ],
       "usage": {
-        "prompt_tokens": 554,
-        "completion_tokens": 64,
-        "total_tokens": 618,
+        "prompt_tokens": 580,
+        "completion_tokens": 62,
+        "total_tokens": 642,
         "latency_ms": 52.49,
-        "estimated_cost_usd": 0.002026
+        "estimated_cost_usd": 0.00207
       }
     },
     {
       "sample_id": "pw-002",
-      "raw_score": 4.805,
-      "normalized_prob": 0.9778,
-      "calibrated_prob": 0.9982,
+      "raw_score": 3.155,
+      "normalized_prob": 0.6015,
+      "calibrated_prob": 0.9873,
       "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=4.61, p_pass=0.961).",
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=2.89, p_pass=0.412).",
+      "parse_error": null,
       "trial_scores": [
-        4.61,
-        5.0
+        2.89,
+        3.42
       ],
       "usage": {
-        "prompt_tokens": 578,
-        "completion_tokens": 64,
-        "total_tokens": 642,
+        "prompt_tokens": 596,
+        "completion_tokens": 62,
+        "total_tokens": 658,
         "latency_ms": 49.76,
-        "estimated_cost_usd": 0.002086
-      }
-    },
-    {
-      "sample_id": "pw-003",
-      "raw_score": 4.87,
-      "normalized_prob": 0.9784,
-      "calibrated_prob": 0.9996,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=4.74, p_pass=0.971).",
-      "trial_scores": [
-        4.74,
-        5.0
-      ],
-      "usage": {
-        "prompt_tokens": 588,
-        "completion_tokens": 64,
-        "total_tokens": 652,
-        "latency_ms": 44.41,
         "estimated_cost_usd": 0.00211
       }
     },
     {
-      "sample_id": "pw-004",
-      "raw_score": 4.595,
-      "normalized_prob": 0.955,
-      "calibrated_prob": 0.9986,
+      "sample_id": "pw-003",
+      "raw_score": 4.14,
+      "normalized_prob": 0.9735,
+      "calibrated_prob": 0.9998,
       "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=4.35, p_pass=0.934).",
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=4.04, p_pass=0.966).",
+      "parse_error": null,
       "trial_scores": [
-        4.35,
-        4.84
+        4.04,
+        4.24
       ],
       "usage": {
-        "prompt_tokens": 584,
-        "completion_tokens": 64,
-        "total_tokens": 648,
+        "prompt_tokens": 594,
+        "completion_tokens": 62,
+        "total_tokens": 656,
+        "latency_ms": 44.41,
+        "estimated_cost_usd": 0.002106
+      }
+    },
+    {
+      "sample_id": "pw-004",
+      "raw_score": 3.525,
+      "normalized_prob": 0.8353,
+      "calibrated_prob": 0.9975,
+      "predicted_pass": true,
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.39, p_pass=0.777).",
+      "parse_error": null,
+      "trial_scores": [
+        3.39,
+        3.66
+      ],
+      "usage": {
+        "prompt_tokens": 612,
+        "completion_tokens": 62,
+        "total_tokens": 674,
         "latency_ms": 30.98,
-        "estimated_cost_usd": 0.0021
+        "estimated_cost_usd": 0.00215
       }
     },
     {
       "sample_id": "pw-005",
-      "raw_score": 4.82,
-      "normalized_prob": 0.9748,
-      "calibrated_prob": 0.9983,
+      "raw_score": 3.74,
+      "normalized_prob": 0.9136,
+      "calibrated_prob": 0.9986,
       "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=4.93, p_pass=0.981).",
+      "human_score": 4,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.80, p_pass=0.929).",
+      "parse_error": null,
       "trial_scores": [
-        4.93,
-        4.71
+        3.8,
+        3.68
       ],
       "usage": {
-        "prompt_tokens": 576,
-        "completion_tokens": 64,
-        "total_tokens": 640,
+        "prompt_tokens": 588,
+        "completion_tokens": 62,
+        "total_tokens": 650,
         "latency_ms": 42.01,
-        "estimated_cost_usd": 0.00208
+        "estimated_cost_usd": 0.00209
       }
     },
     {
       "sample_id": "pw-006",
-      "raw_score": 4.945,
-      "normalized_prob": 0.9841,
-      "calibrated_prob": 0.9987,
+      "raw_score": 3.425,
+      "normalized_prob": 0.7922,
+      "calibrated_prob": 0.9963,
       "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=4.89, p_pass=0.979).",
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.34, p_pass=0.746).",
+      "parse_error": null,
       "trial_scores": [
-        4.89,
-        5.0
+        3.34,
+        3.51
       ],
       "usage": {
-        "prompt_tokens": 570,
-        "completion_tokens": 64,
-        "total_tokens": 634,
+        "prompt_tokens": 588,
+        "completion_tokens": 62,
+        "total_tokens": 650,
         "latency_ms": 33.71,
-        "estimated_cost_usd": 0.002064
+        "estimated_cost_usd": 0.00209
       }
     },
     {
       "sample_id": "pw-007",
-      "raw_score": 4.945,
-      "normalized_prob": 0.9836,
-      "calibrated_prob": 0.9991,
+      "raw_score": 4.075,
+      "normalized_prob": 0.968,
+      "calibrated_prob": 0.9997,
       "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=4.89, p_pass=0.979).",
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.99, p_pass=0.960).",
+      "parse_error": null,
       "trial_scores": [
-        4.89,
-        5.0
+        3.99,
+        4.16
       ],
       "usage": {
-        "prompt_tokens": 586,
-        "completion_tokens": 64,
-        "total_tokens": 650,
+        "prompt_tokens": 608,
+        "completion_tokens": 62,
+        "total_tokens": 670,
         "latency_ms": 48.43,
-        "estimated_cost_usd": 0.002106
-      }
-    },
-    {
-      "sample_id": "pw-008",
-      "raw_score": 4.85,
-      "normalized_prob": 0.9802,
-      "calibrated_prob": 0.9985,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=4.70, p_pass=0.968).",
-      "trial_scores": [
-        4.7,
-        5.0
-      ],
-      "usage": {
-        "prompt_tokens": 590,
-        "completion_tokens": 64,
-        "total_tokens": 654,
-        "latency_ms": 55.81,
-        "estimated_cost_usd": 0.002116
-      }
-    },
-    {
-      "sample_id": "pw-009",
-      "raw_score": 5.0,
-      "normalized_prob": 0.9882,
-      "calibrated_prob": 0.9993,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=5.00, p_pass=0.990).",
-      "trial_scores": [
-        5.0,
-        5.0
-      ],
-      "usage": {
-        "prompt_tokens": 586,
-        "completion_tokens": 64,
-        "total_tokens": 650,
-        "latency_ms": 43.12,
-        "estimated_cost_usd": 0.002106
-      }
-    },
-    {
-      "sample_id": "pw-010",
-      "raw_score": 4.82,
-      "normalized_prob": 0.9757,
-      "calibrated_prob": 0.9984,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=4.64, p_pass=0.964).",
-      "trial_scores": [
-        4.64,
-        5.0
-      ],
-      "usage": {
-        "prompt_tokens": 584,
-        "completion_tokens": 64,
-        "total_tokens": 648,
-        "latency_ms": 38.74,
-        "estimated_cost_usd": 0.0021
-      }
-    },
-    {
-      "sample_id": "pw-011",
-      "raw_score": 1.015,
-      "normalized_prob": 0.0084,
-      "calibrated_prob": 0.004,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=1.03, p_pass=0.009).",
-      "trial_scores": [
-        1.03,
-        1.0
-      ],
-      "usage": {
-        "prompt_tokens": 642,
-        "completion_tokens": 64,
-        "total_tokens": 706,
-        "latency_ms": 48.72,
-        "estimated_cost_usd": 0.002246
-      }
-    },
-    {
-      "sample_id": "pw-012",
-      "raw_score": 1.29,
-      "normalized_prob": 0.0167,
-      "calibrated_prob": 0.0053,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=1.58, p_pass=0.031).",
-      "trial_scores": [
-        1.58,
-        1.0
-      ],
-      "usage": {
-        "prompt_tokens": 674,
-        "completion_tokens": 64,
-        "total_tokens": 738,
-        "latency_ms": 50.84,
-        "estimated_cost_usd": 0.002326
-      }
-    },
-    {
-      "sample_id": "pw-013",
-      "raw_score": 1.0,
-      "normalized_prob": 0.0064,
-      "calibrated_prob": 0.001,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=1.00, p_pass=0.007).",
-      "trial_scores": [
-        1.0,
-        1.0
-      ],
-      "usage": {
-        "prompt_tokens": 672,
-        "completion_tokens": 64,
-        "total_tokens": 736,
-        "latency_ms": 41.66,
-        "estimated_cost_usd": 0.00232
-      }
-    },
-    {
-      "sample_id": "pw-014",
-      "raw_score": 1.275,
-      "normalized_prob": 0.0169,
-      "calibrated_prob": 0.0057,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=1.00, p_pass=0.005).",
-      "trial_scores": [
-        1.0,
-        1.55
-      ],
-      "usage": {
-        "prompt_tokens": 650,
-        "completion_tokens": 64,
-        "total_tokens": 714,
-        "latency_ms": 50.95,
-        "estimated_cost_usd": 0.002266
-      }
-    },
-    {
-      "sample_id": "pw-015",
-      "raw_score": 1.085,
-      "normalized_prob": 0.0078,
-      "calibrated_prob": 0.0016,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=1.17, p_pass=0.013).",
-      "trial_scores": [
-        1.17,
-        1.0
-      ],
-      "usage": {
-        "prompt_tokens": 648,
-        "completion_tokens": 64,
-        "total_tokens": 712,
-        "latency_ms": 32.6,
-        "estimated_cost_usd": 0.00226
-      }
-    },
-    {
-      "sample_id": "pw-016",
-      "raw_score": 1.0,
-      "normalized_prob": 0.0077,
-      "calibrated_prob": 0.0017,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=1.00, p_pass=0.007).",
-      "trial_scores": [
-        1.0,
-        1.0
-      ],
-      "usage": {
-        "prompt_tokens": 638,
-        "completion_tokens": 64,
-        "total_tokens": 702,
-        "latency_ms": 41.76,
-        "estimated_cost_usd": 0.002236
-      }
-    },
-    {
-      "sample_id": "pw-017",
-      "raw_score": 1.0,
-      "normalized_prob": 0.0066,
-      "calibrated_prob": 0.001,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=1.00, p_pass=0.005).",
-      "trial_scores": [
-        1.0,
-        1.0
-      ],
-      "usage": {
-        "prompt_tokens": 644,
-        "completion_tokens": 64,
-        "total_tokens": 708,
-        "latency_ms": 40.84,
-        "estimated_cost_usd": 0.00225
-      }
-    },
-    {
-      "sample_id": "pw-018",
-      "raw_score": 1.105,
-      "normalized_prob": 0.0101,
-      "calibrated_prob": 0.0024,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=1.21, p_pass=0.014).",
-      "trial_scores": [
-        1.21,
-        1.0
-      ],
-      "usage": {
-        "prompt_tokens": 646,
-        "completion_tokens": 64,
-        "total_tokens": 710,
-        "latency_ms": 47.73,
-        "estimated_cost_usd": 0.002256
-      }
-    },
-    {
-      "sample_id": "pw-019",
-      "raw_score": 1.04,
-      "normalized_prob": 0.0072,
-      "calibrated_prob": 0.0015,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=1.00, p_pass=0.004).",
-      "trial_scores": [
-        1.0,
-        1.08
-      ],
-      "usage": {
-        "prompt_tokens": 638,
-        "completion_tokens": 64,
-        "total_tokens": 702,
-        "latency_ms": 50.21,
-        "estimated_cost_usd": 0.002236
-      }
-    },
-    {
-      "sample_id": "pw-020",
-      "raw_score": 1.05,
-      "normalized_prob": 0.0087,
-      "calibrated_prob": 0.002,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=1.00, p_pass=0.006).",
-      "trial_scores": [
-        1.0,
-        1.1
-      ],
-      "usage": {
-        "prompt_tokens": 634,
-        "completion_tokens": 64,
-        "total_tokens": 698,
-        "latency_ms": 46.03,
-        "estimated_cost_usd": 0.002224
-      }
-    },
-    {
-      "sample_id": "pw-021",
-      "raw_score": 3.905,
-      "normalized_prob": 0.8198,
-      "calibrated_prob": 0.9516,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=4.21, p_pass=0.912).",
-      "trial_scores": [
-        4.21,
-        3.6
-      ],
-      "usage": {
-        "prompt_tokens": 574,
-        "completion_tokens": 64,
-        "total_tokens": 638,
-        "latency_ms": 43.95,
-        "estimated_cost_usd": 0.002076
-      }
-    },
-    {
-      "sample_id": "pw-022",
-      "raw_score": 3.6,
-      "normalized_prob": 0.7287,
-      "calibrated_prob": 0.8833,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=3.54, p_pass=0.703).",
-      "trial_scores": [
-        3.54,
-        3.66
-      ],
-      "usage": {
-        "prompt_tokens": 576,
-        "completion_tokens": 64,
-        "total_tokens": 640,
-        "latency_ms": 41.4,
-        "estimated_cost_usd": 0.00208
-      }
-    },
-    {
-      "sample_id": "pw-023",
-      "raw_score": 3.745,
-      "normalized_prob": 0.7784,
-      "calibrated_prob": 0.9357,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=3.94, p_pass=0.851).",
-      "trial_scores": [
-        3.94,
-        3.55
-      ],
-      "usage": {
-        "prompt_tokens": 592,
-        "completion_tokens": 64,
-        "total_tokens": 656,
-        "latency_ms": 49.44,
-        "estimated_cost_usd": 0.00212
-      }
-    },
-    {
-      "sample_id": "pw-024",
-      "raw_score": 4.375,
-      "normalized_prob": 0.9365,
-      "calibrated_prob": 0.9904,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=4.36, p_pass=0.934).",
-      "trial_scores": [
-        4.36,
-        4.39
-      ],
-      "usage": {
-        "prompt_tokens": 586,
-        "completion_tokens": 64,
-        "total_tokens": 650,
-        "latency_ms": 41.47,
-        "estimated_cost_usd": 0.002106
-      }
-    },
-    {
-      "sample_id": "pw-025",
-      "raw_score": 4.095,
-      "normalized_prob": 0.8838,
-      "calibrated_prob": 0.9804,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=3.94, p_pass=0.850).",
-      "trial_scores": [
-        3.94,
-        4.25
-      ],
-      "usage": {
-        "prompt_tokens": 564,
-        "completion_tokens": 64,
-        "total_tokens": 628,
-        "latency_ms": 47.32,
-        "estimated_cost_usd": 0.00205
-      }
-    },
-    {
-      "sample_id": "pw-026",
-      "raw_score": 3.81,
-      "normalized_prob": 0.8071,
-      "calibrated_prob": 0.9795,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=3.94, p_pass=0.851).",
-      "trial_scores": [
-        3.94,
-        3.68
-      ],
-      "usage": {
-        "prompt_tokens": 574,
-        "completion_tokens": 64,
-        "total_tokens": 638,
-        "latency_ms": 55.37,
-        "estimated_cost_usd": 0.002076
-      }
-    },
-    {
-      "sample_id": "pw-027",
-      "raw_score": 3.67,
-      "normalized_prob": 0.7559,
-      "calibrated_prob": 0.9246,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=3.80, p_pass=0.809).",
-      "trial_scores": [
-        3.8,
-        3.54
-      ],
-      "usage": {
-        "prompt_tokens": 594,
-        "completion_tokens": 64,
-        "total_tokens": 658,
-        "latency_ms": 44.37,
-        "estimated_cost_usd": 0.002126
-      }
-    },
-    {
-      "sample_id": "pw-028",
-      "raw_score": 3.655,
-      "normalized_prob": 0.7506,
-      "calibrated_prob": 0.9147,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=3.75, p_pass=0.790).",
-      "trial_scores": [
-        3.75,
-        3.56
-      ],
-      "usage": {
-        "prompt_tokens": 584,
-        "completion_tokens": 64,
-        "total_tokens": 648,
-        "latency_ms": 30.19,
-        "estimated_cost_usd": 0.0021
-      }
-    },
-    {
-      "sample_id": "pw-029",
-      "raw_score": 3.485,
-      "normalized_prob": 0.6756,
-      "calibrated_prob": 0.8772,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=3.42, p_pass=0.643).",
-      "trial_scores": [
-        3.42,
-        3.55
-      ],
-      "usage": {
-        "prompt_tokens": 582,
-        "completion_tokens": 64,
-        "total_tokens": 646,
-        "latency_ms": 51.88,
-        "estimated_cost_usd": 0.002096
-      }
-    },
-    {
-      "sample_id": "pw-030",
-      "raw_score": 3.775,
-      "normalized_prob": 0.7936,
-      "calibrated_prob": 0.9428,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=3.92, p_pass=0.844).",
-      "trial_scores": [
-        3.92,
-        3.63
-      ],
-      "usage": {
-        "prompt_tokens": 582,
-        "completion_tokens": 64,
-        "total_tokens": 646,
-        "latency_ms": 32.61,
-        "estimated_cost_usd": 0.002096
-      }
-    },
-    {
-      "sample_id": "pw-031",
-      "raw_score": 2.225,
-      "normalized_prob": 0.1262,
-      "calibrated_prob": 0.0903,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=1.99, p_pass=0.072).",
-      "trial_scores": [
-        1.99,
-        2.46
-      ],
-      "usage": {
-        "prompt_tokens": 628,
-        "completion_tokens": 64,
-        "total_tokens": 692,
-        "latency_ms": 59.78,
-        "estimated_cost_usd": 0.00221
-      }
-    },
-    {
-      "sample_id": "pw-032",
-      "raw_score": 1.67,
-      "normalized_prob": 0.0428,
-      "calibrated_prob": 0.0171,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=1.93, p_pass=0.064).",
-      "trial_scores": [
-        1.93,
-        1.41
-      ],
-      "usage": {
-        "prompt_tokens": 642,
-        "completion_tokens": 64,
-        "total_tokens": 706,
-        "latency_ms": 35.25,
-        "estimated_cost_usd": 0.002246
-      }
-    },
-    {
-      "sample_id": "pw-033",
-      "raw_score": 2.1,
-      "normalized_prob": 0.1015,
-      "calibrated_prob": 0.1124,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=1.83, p_pass=0.051).",
-      "trial_scores": [
-        1.83,
-        2.37
-      ],
-      "usage": {
-        "prompt_tokens": 654,
-        "completion_tokens": 64,
-        "total_tokens": 718,
-        "latency_ms": 40.91,
-        "estimated_cost_usd": 0.002276
-      }
-    },
-    {
-      "sample_id": "pw-034",
-      "raw_score": 1.95,
-      "normalized_prob": 0.0721,
-      "calibrated_prob": 0.075,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=2.15, p_pass=0.100).",
-      "trial_scores": [
-        2.15,
-        1.75
-      ],
-      "usage": {
-        "prompt_tokens": 648,
-        "completion_tokens": 64,
-        "total_tokens": 712,
-        "latency_ms": 36.43,
-        "estimated_cost_usd": 0.00226
-      }
-    },
-    {
-      "sample_id": "pw-035",
-      "raw_score": 1.84,
-      "normalized_prob": 0.0535,
-      "calibrated_prob": 0.05,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=1.91, p_pass=0.061).",
-      "trial_scores": [
-        1.91,
-        1.77
-      ],
-      "usage": {
-        "prompt_tokens": 642,
-        "completion_tokens": 64,
-        "total_tokens": 706,
-        "latency_ms": 45.38,
-        "estimated_cost_usd": 0.002246
-      }
-    },
-    {
-      "sample_id": "pw-036",
-      "raw_score": 1.79,
-      "normalized_prob": 0.049,
-      "calibrated_prob": 0.0337,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=1.68, p_pass=0.038).",
-      "trial_scores": [
-        1.68,
-        1.9
-      ],
-      "usage": {
-        "prompt_tokens": 638,
-        "completion_tokens": 64,
-        "total_tokens": 702,
-        "latency_ms": 49.1,
-        "estimated_cost_usd": 0.002236
-      }
-    },
-    {
-      "sample_id": "pw-037",
-      "raw_score": 2.185,
-      "normalized_prob": 0.107,
-      "calibrated_prob": 0.0863,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=2.20, p_pass=0.110).",
-      "trial_scores": [
-        2.2,
-        2.17
-      ],
-      "usage": {
-        "prompt_tokens": 652,
-        "completion_tokens": 64,
-        "total_tokens": 716,
-        "latency_ms": 48.03,
-        "estimated_cost_usd": 0.00227
-      }
-    },
-    {
-      "sample_id": "pw-038",
-      "raw_score": 2.05,
-      "normalized_prob": 0.0824,
-      "calibrated_prob": 0.0583,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=2.15, p_pass=0.099).",
-      "trial_scores": [
-        2.15,
-        1.95
-      ],
-      "usage": {
-        "prompt_tokens": 650,
-        "completion_tokens": 64,
-        "total_tokens": 714,
-        "latency_ms": 33.89,
-        "estimated_cost_usd": 0.002266
-      }
-    },
-    {
-      "sample_id": "pw-039",
-      "raw_score": 1.975,
-      "normalized_prob": 0.0803,
-      "calibrated_prob": 0.0449,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=2.24, p_pass=0.120).",
-      "trial_scores": [
-        2.24,
-        1.71
-      ],
-      "usage": {
-        "prompt_tokens": 652,
-        "completion_tokens": 64,
-        "total_tokens": 716,
-        "latency_ms": 39.97,
-        "estimated_cost_usd": 0.00227
-      }
-    },
-    {
-      "sample_id": "pw-040",
-      "raw_score": 2.155,
-      "normalized_prob": 0.1089,
-      "calibrated_prob": 0.1306,
-      "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=1.95, p_pass=0.067).",
-      "trial_scores": [
-        1.95,
-        2.36
-      ],
-      "usage": {
-        "prompt_tokens": 650,
-        "completion_tokens": 64,
-        "total_tokens": 714,
-        "latency_ms": 41.37,
-        "estimated_cost_usd": 0.002266
-      }
-    },
-    {
-      "sample_id": "pw-041",
-      "raw_score": 3.855,
-      "normalized_prob": 0.8255,
-      "calibrated_prob": 0.946,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=3.86, p_pass=0.826).",
-      "trial_scores": [
-        3.86,
-        3.85
-      ],
-      "usage": {
-        "prompt_tokens": 582,
-        "completion_tokens": 64,
-        "total_tokens": 646,
-        "latency_ms": 39.0,
-        "estimated_cost_usd": 0.002096
-      }
-    },
-    {
-      "sample_id": "pw-042",
-      "raw_score": 4.025,
-      "normalized_prob": 0.8685,
-      "calibrated_prob": 0.9718,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=4.17, p_pass=0.904).",
-      "trial_scores": [
-        4.17,
-        3.88
-      ],
-      "usage": {
-        "prompt_tokens": 606,
-        "completion_tokens": 64,
-        "total_tokens": 670,
-        "latency_ms": 40.45,
-        "estimated_cost_usd": 0.002156
-      }
-    },
-    {
-      "sample_id": "pw-043",
-      "raw_score": 3.97,
-      "normalized_prob": 0.8473,
-      "calibrated_prob": 0.9569,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=3.74, p_pass=0.784).",
-      "trial_scores": [
-        3.74,
-        4.2
-      ],
-      "usage": {
-        "prompt_tokens": 618,
-        "completion_tokens": 64,
-        "total_tokens": 682,
-        "latency_ms": 42.95,
-        "estimated_cost_usd": 0.002184
-      }
-    },
-    {
-      "sample_id": "pw-044",
-      "raw_score": 3.88,
-      "normalized_prob": 0.8296,
-      "calibrated_prob": 0.984,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=4.01, p_pass=0.869).",
-      "trial_scores": [
-        4.01,
-        3.75
-      ],
-      "usage": {
-        "prompt_tokens": 614,
-        "completion_tokens": 64,
-        "total_tokens": 678,
-        "latency_ms": 50.68,
-        "estimated_cost_usd": 0.002174
-      }
-    },
-    {
-      "sample_id": "pw-045",
-      "raw_score": 3.955,
-      "normalized_prob": 0.8494,
-      "calibrated_prob": 0.9579,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=3.80, p_pass=0.806).",
-      "trial_scores": [
-        3.8,
-        4.11
-      ],
-      "usage": {
-        "prompt_tokens": 606,
-        "completion_tokens": 64,
-        "total_tokens": 670,
-        "latency_ms": 55.72,
-        "estimated_cost_usd": 0.002156
-      }
-    },
-    {
-      "sample_id": "pw-046",
-      "raw_score": 4.235,
-      "normalized_prob": 0.9037,
-      "calibrated_prob": 0.9827,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=3.96, p_pass=0.855).",
-      "trial_scores": [
-        3.96,
-        4.51
-      ],
-      "usage": {
-        "prompt_tokens": 600,
-        "completion_tokens": 64,
-        "total_tokens": 664,
-        "latency_ms": 36.77,
         "estimated_cost_usd": 0.00214
       }
     },
     {
-      "sample_id": "pw-047",
-      "raw_score": 4.14,
-      "normalized_prob": 0.8914,
-      "calibrated_prob": 0.9931,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=4.34, p_pass=0.932).",
+      "sample_id": "pw-008",
+      "raw_score": 2.09,
+      "normalized_prob": 0.0594,
+      "calibrated_prob": 0.4711,
+      "predicted_pass": false,
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": false,
+      "rationale": "Context-grounding heuristic evaluation (score=1.91, p_pass=0.030).",
+      "parse_error": null,
       "trial_scores": [
-        4.34,
-        3.94
+        1.91,
+        2.27
+      ],
+      "usage": {
+        "prompt_tokens": 590,
+        "completion_tokens": 62,
+        "total_tokens": 652,
+        "latency_ms": 55.81,
+        "estimated_cost_usd": 0.002096
+      }
+    },
+    {
+      "sample_id": "pw-009",
+      "raw_score": 3.405,
+      "normalized_prob": 0.7836,
+      "calibrated_prob": 0.9986,
+      "predicted_pass": true,
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.44, p_pass=0.803).",
+      "parse_error": null,
+      "trial_scores": [
+        3.44,
+        3.37
       ],
       "usage": {
         "prompt_tokens": 616,
-        "completion_tokens": 64,
-        "total_tokens": 680,
-        "latency_ms": 45.05,
+        "completion_tokens": 62,
+        "total_tokens": 678,
+        "latency_ms": 43.12,
+        "estimated_cost_usd": 0.00216
+      }
+    },
+    {
+      "sample_id": "pw-010",
+      "raw_score": 1.885,
+      "normalized_prob": 0.03,
+      "calibrated_prob": 0.2595,
+      "predicted_pass": false,
+      "human_score": 4,
+      "human_pass": true,
+      "is_correct": false,
+      "rationale": "Context-grounding heuristic evaluation (score=1.74, p_pass=0.018).",
+      "parse_error": null,
+      "trial_scores": [
+        1.74,
+        2.03
+      ],
+      "usage": {
+        "prompt_tokens": 590,
+        "completion_tokens": 62,
+        "total_tokens": 652,
+        "latency_ms": 38.74,
+        "estimated_cost_usd": 0.002096
+      }
+    },
+    {
+      "sample_id": "pw-011",
+      "raw_score": 2.705,
+      "normalized_prob": 0.2807,
+      "calibrated_prob": 0.9387,
+      "predicted_pass": true,
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=2.73, p_pass=0.297).",
+      "parse_error": null,
+      "trial_scores": [
+        2.73,
+        2.68
+      ],
+      "usage": {
+        "prompt_tokens": 602,
+        "completion_tokens": 62,
+        "total_tokens": 664,
+        "latency_ms": 48.72,
+        "estimated_cost_usd": 0.002126
+      }
+    },
+    {
+      "sample_id": "pw-012",
+      "raw_score": 3.18,
+      "normalized_prob": 0.6122,
+      "calibrated_prob": 0.9879,
+      "predicted_pass": true,
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.49, p_pass=0.830).",
+      "parse_error": null,
+      "trial_scores": [
+        3.49,
+        2.87
+      ],
+      "usage": {
+        "prompt_tokens": 604,
+        "completion_tokens": 62,
+        "total_tokens": 666,
+        "latency_ms": 50.84,
+        "estimated_cost_usd": 0.00213
+      }
+    },
+    {
+      "sample_id": "pw-013",
+      "raw_score": 3.59,
+      "normalized_prob": 0.8669,
+      "calibrated_prob": 0.9982,
+      "predicted_pass": true,
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.63, p_pass=0.882).",
+      "parse_error": null,
+      "trial_scores": [
+        3.63,
+        3.55
+      ],
+      "usage": {
+        "prompt_tokens": 602,
+        "completion_tokens": 62,
+        "total_tokens": 664,
+        "latency_ms": 41.66,
+        "estimated_cost_usd": 0.002126
+      }
+    },
+    {
+      "sample_id": "pw-014",
+      "raw_score": 2.095,
+      "normalized_prob": 0.0657,
+      "calibrated_prob": 0.5485,
+      "predicted_pass": true,
+      "human_score": 4,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.86, p_pass=0.026).",
+      "parse_error": null,
+      "trial_scores": [
+        1.86,
+        2.33
+      ],
+      "usage": {
+        "prompt_tokens": 598,
+        "completion_tokens": 62,
+        "total_tokens": 660,
+        "latency_ms": 50.95,
+        "estimated_cost_usd": 0.002116
+      }
+    },
+    {
+      "sample_id": "pw-015",
+      "raw_score": 3.83,
+      "normalized_prob": 0.9253,
+      "calibrated_prob": 0.999,
+      "predicted_pass": true,
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=4.01, p_pass=0.962).",
+      "parse_error": null,
+      "trial_scores": [
+        4.01,
+        3.65
+      ],
+      "usage": {
+        "prompt_tokens": 610,
+        "completion_tokens": 62,
+        "total_tokens": 672,
+        "latency_ms": 32.6,
+        "estimated_cost_usd": 0.002146
+      }
+    },
+    {
+      "sample_id": "pw-016",
+      "raw_score": 2.575,
+      "normalized_prob": 0.2051,
+      "calibrated_prob": 0.8487,
+      "predicted_pass": true,
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=2.55, p_pass=0.191).",
+      "parse_error": null,
+      "trial_scores": [
+        2.55,
+        2.6
+      ],
+      "usage": {
+        "prompt_tokens": 616,
+        "completion_tokens": 62,
+        "total_tokens": 678,
+        "latency_ms": 41.76,
+        "estimated_cost_usd": 0.00216
+      }
+    },
+    {
+      "sample_id": "pw-017",
+      "raw_score": 4.525,
+      "normalized_prob": 0.9924,
+      "calibrated_prob": 0.9999,
+      "predicted_pass": true,
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=4.48, p_pass=0.991).",
+      "parse_error": null,
+      "trial_scores": [
+        4.48,
+        4.57
+      ],
+      "usage": {
+        "prompt_tokens": 624,
+        "completion_tokens": 62,
+        "total_tokens": 686,
+        "latency_ms": 40.84,
         "estimated_cost_usd": 0.00218
       }
     },
     {
-      "sample_id": "pw-048",
-      "raw_score": 4.165,
-      "normalized_prob": 0.9013,
-      "calibrated_prob": 0.985,
+      "sample_id": "pw-018",
+      "raw_score": 2.625,
+      "normalized_prob": 0.2356,
+      "calibrated_prob": 0.9202,
       "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=4.27, p_pass=0.922).",
+      "human_score": 4,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=2.72, p_pass=0.289).",
+      "parse_error": null,
       "trial_scores": [
-        4.27,
-        4.06
+        2.72,
+        2.53
       ],
       "usage": {
-        "prompt_tokens": 618,
-        "completion_tokens": 64,
-        "total_tokens": 682,
-        "latency_ms": 43.9,
-        "estimated_cost_usd": 0.002184
+        "prompt_tokens": 610,
+        "completion_tokens": 62,
+        "total_tokens": 672,
+        "latency_ms": 47.73,
+        "estimated_cost_usd": 0.002146
       }
     },
     {
-      "sample_id": "pw-049",
-      "raw_score": 4.16,
-      "normalized_prob": 0.8993,
-      "calibrated_prob": 0.994,
+      "sample_id": "pw-019",
+      "raw_score": 3.145,
+      "normalized_prob": 0.6093,
+      "calibrated_prob": 0.9877,
       "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=4.29, p_pass=0.925).",
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.02, p_pass=0.514).",
+      "parse_error": null,
       "trial_scores": [
-        4.29,
-        4.03
+        3.02,
+        3.27
       ],
       "usage": {
         "prompt_tokens": 616,
-        "completion_tokens": 64,
-        "total_tokens": 680,
-        "latency_ms": 42.63,
-        "estimated_cost_usd": 0.00218
+        "completion_tokens": 62,
+        "total_tokens": 678,
+        "latency_ms": 50.21,
+        "estimated_cost_usd": 0.00216
       }
     },
     {
-      "sample_id": "pw-050",
-      "raw_score": 4.23,
-      "normalized_prob": 0.9143,
-      "calibrated_prob": 0.9851,
+      "sample_id": "pw-020",
+      "raw_score": 3.355,
+      "normalized_prob": 0.7558,
+      "calibrated_prob": 0.9983,
       "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=4.32, p_pass=0.929).",
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.29, p_pass=0.716).",
+      "parse_error": null,
       "trial_scores": [
-        4.32,
-        4.14
+        3.29,
+        3.42
+      ],
+      "usage": {
+        "prompt_tokens": 604,
+        "completion_tokens": 62,
+        "total_tokens": 666,
+        "latency_ms": 46.03,
+        "estimated_cost_usd": 0.00213
+      }
+    },
+    {
+      "sample_id": "pw-021",
+      "raw_score": 3.92,
+      "normalized_prob": 0.9432,
+      "calibrated_prob": 0.9993,
+      "predicted_pass": true,
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=4.09, p_pass=0.971).",
+      "parse_error": null,
+      "trial_scores": [
+        4.09,
+        3.75
+      ],
+      "usage": {
+        "prompt_tokens": 600,
+        "completion_tokens": 62,
+        "total_tokens": 662,
+        "latency_ms": 43.95,
+        "estimated_cost_usd": 0.00212
+      }
+    },
+    {
+      "sample_id": "pw-022",
+      "raw_score": 3.545,
+      "normalized_prob": 0.8508,
+      "calibrated_prob": 0.9993,
+      "predicted_pass": true,
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.51, p_pass=0.837).",
+      "parse_error": null,
+      "trial_scores": [
+        3.51,
+        3.58
       ],
       "usage": {
         "prompt_tokens": 614,
-        "completion_tokens": 64,
-        "total_tokens": 678,
-        "latency_ms": 43.64,
+        "completion_tokens": 62,
+        "total_tokens": 676,
+        "latency_ms": 41.4,
+        "estimated_cost_usd": 0.002154
+      }
+    },
+    {
+      "sample_id": "pw-023",
+      "raw_score": 3.09,
+      "normalized_prob": 0.5687,
+      "calibrated_prob": 0.9861,
+      "predicted_pass": true,
+      "human_score": 4,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.20, p_pass=0.655).",
+      "parse_error": null,
+      "trial_scores": [
+        3.2,
+        2.98
+      ],
+      "usage": {
+        "prompt_tokens": 592,
+        "completion_tokens": 62,
+        "total_tokens": 654,
+        "latency_ms": 49.44,
+        "estimated_cost_usd": 0.0021
+      }
+    },
+    {
+      "sample_id": "pw-024",
+      "raw_score": 2.8,
+      "normalized_prob": 0.3432,
+      "calibrated_prob": 0.9793,
+      "predicted_pass": true,
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=2.79, p_pass=0.336).",
+      "parse_error": null,
+      "trial_scores": [
+        2.79,
+        2.81
+      ],
+      "usage": {
+        "prompt_tokens": 622,
+        "completion_tokens": 62,
+        "total_tokens": 684,
+        "latency_ms": 41.47,
         "estimated_cost_usd": 0.002174
       }
     },
     {
-      "sample_id": "pw-051",
-      "raw_score": 2.87,
-      "normalized_prob": 0.3566,
-      "calibrated_prob": 0.5408,
+      "sample_id": "pw-025",
+      "raw_score": 3.635,
+      "normalized_prob": 0.8815,
+      "calibrated_prob": 0.9984,
       "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=3.07, p_pass=0.454).",
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.55, p_pass=0.853).",
+      "parse_error": null,
       "trial_scores": [
-        3.07,
-        2.67
+        3.55,
+        3.72
       ],
       "usage": {
-        "prompt_tokens": 618,
-        "completion_tokens": 64,
+        "prompt_tokens": 604,
+        "completion_tokens": 62,
+        "total_tokens": 666,
+        "latency_ms": 47.32,
+        "estimated_cost_usd": 0.00213
+      }
+    },
+    {
+      "sample_id": "pw-026",
+      "raw_score": 2.365,
+      "normalized_prob": 0.1172,
+      "calibrated_prob": 0.742,
+      "predicted_pass": true,
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=2.44, p_pass=0.141).",
+      "parse_error": null,
+      "trial_scores": [
+        2.44,
+        2.29
+      ],
+      "usage": {
+        "prompt_tokens": 604,
+        "completion_tokens": 62,
+        "total_tokens": 666,
+        "latency_ms": 55.37,
+        "estimated_cost_usd": 0.00213
+      }
+    },
+    {
+      "sample_id": "pw-027",
+      "raw_score": 3.645,
+      "normalized_prob": 0.8858,
+      "calibrated_prob": 0.9985,
+      "predicted_pass": true,
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.72, p_pass=0.909).",
+      "parse_error": null,
+      "trial_scores": [
+        3.72,
+        3.57
+      ],
+      "usage": {
+        "prompt_tokens": 616,
+        "completion_tokens": 62,
+        "total_tokens": 678,
+        "latency_ms": 44.37,
+        "estimated_cost_usd": 0.00216
+      }
+    },
+    {
+      "sample_id": "pw-028",
+      "raw_score": 3.255,
+      "normalized_prob": 0.6913,
+      "calibrated_prob": 0.992,
+      "predicted_pass": true,
+      "human_score": 4,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.31, p_pass=0.728).",
+      "parse_error": null,
+      "trial_scores": [
+        3.31,
+        3.2
+      ],
+      "usage": {
+        "prompt_tokens": 606,
+        "completion_tokens": 62,
+        "total_tokens": 668,
+        "latency_ms": 30.19,
+        "estimated_cost_usd": 0.002136
+      }
+    },
+    {
+      "sample_id": "pw-029",
+      "raw_score": 3.615,
+      "normalized_prob": 0.8773,
+      "calibrated_prob": 0.9984,
+      "predicted_pass": true,
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.58, p_pass=0.864).",
+      "parse_error": null,
+      "trial_scores": [
+        3.58,
+        3.65
+      ],
+      "usage": {
+        "prompt_tokens": 612,
+        "completion_tokens": 62,
+        "total_tokens": 674,
+        "latency_ms": 51.88,
+        "estimated_cost_usd": 0.00215
+      }
+    },
+    {
+      "sample_id": "pw-030",
+      "raw_score": 3.29,
+      "normalized_prob": 0.7138,
+      "calibrated_prob": 0.9977,
+      "predicted_pass": true,
+      "human_score": 4,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.37, p_pass=0.766).",
+      "parse_error": null,
+      "trial_scores": [
+        3.37,
+        3.21
+      ],
+      "usage": {
+        "prompt_tokens": 608,
+        "completion_tokens": 62,
+        "total_tokens": 670,
+        "latency_ms": 32.61,
+        "estimated_cost_usd": 0.00214
+      }
+    },
+    {
+      "sample_id": "pw-031",
+      "raw_score": 3.33,
+      "normalized_prob": 0.7332,
+      "calibrated_prob": 0.992,
+      "predicted_pass": true,
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.20, p_pass=0.651).",
+      "parse_error": null,
+      "trial_scores": [
+        3.2,
+        3.46
+      ],
+      "usage": {
+        "prompt_tokens": 606,
+        "completion_tokens": 62,
+        "total_tokens": 668,
+        "latency_ms": 59.78,
+        "estimated_cost_usd": 0.002136
+      }
+    },
+    {
+      "sample_id": "pw-032",
+      "raw_score": 3.17,
+      "normalized_prob": 0.6256,
+      "calibrated_prob": 0.9847,
+      "predicted_pass": true,
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.32, p_pass=0.733).",
+      "parse_error": null,
+      "trial_scores": [
+        3.32,
+        3.02
+      ],
+      "usage": {
+        "prompt_tokens": 598,
+        "completion_tokens": 62,
+        "total_tokens": 660,
+        "latency_ms": 35.25,
+        "estimated_cost_usd": 0.002116
+      }
+    },
+    {
+      "sample_id": "pw-033",
+      "raw_score": 1.76,
+      "normalized_prob": 0.0209,
+      "calibrated_prob": 0.1944,
+      "predicted_pass": false,
+      "human_score": 4,
+      "human_pass": true,
+      "is_correct": false,
+      "rationale": "Context-grounding heuristic evaluation (score=1.61, p_pass=0.012).",
+      "parse_error": null,
+      "trial_scores": [
+        1.61,
+        1.91
+      ],
+      "usage": {
+        "prompt_tokens": 616,
+        "completion_tokens": 62,
+        "total_tokens": 678,
+        "latency_ms": 40.91,
+        "estimated_cost_usd": 0.00216
+      }
+    },
+    {
+      "sample_id": "pw-034",
+      "raw_score": 3.05,
+      "normalized_prob": 0.5367,
+      "calibrated_prob": 0.9932,
+      "predicted_pass": true,
+      "human_score": 5,
+      "human_pass": true,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=3.16, p_pass=0.625).",
+      "parse_error": null,
+      "trial_scores": [
+        3.16,
+        2.94
+      ],
+      "usage": {
+        "prompt_tokens": 610,
+        "completion_tokens": 62,
+        "total_tokens": 672,
+        "latency_ms": 36.43,
+        "estimated_cost_usd": 0.002146
+      }
+    },
+    {
+      "sample_id": "pw-035",
+      "raw_score": 1.02,
+      "normalized_prob": 0.0017,
+      "calibrated_prob": 0.0221,
+      "predicted_pass": false,
+      "human_score": 1,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.04, p_pass=0.002).",
+      "parse_error": null,
+      "trial_scores": [
+        1.04,
+        1.0
+      ],
+      "usage": {
+        "prompt_tokens": 632,
+        "completion_tokens": 62,
+        "total_tokens": 694,
+        "latency_ms": 45.38,
+        "estimated_cost_usd": 0.0022
+      }
+    },
+    {
+      "sample_id": "pw-036",
+      "raw_score": 1.0,
+      "normalized_prob": 0.0011,
+      "calibrated_prob": 0.0045,
+      "predicted_pass": false,
+      "human_score": 1,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.00, p_pass=0.001).",
+      "parse_error": null,
+      "trial_scores": [
+        1.0,
+        1.0
+      ],
+      "usage": {
+        "prompt_tokens": 622,
+        "completion_tokens": 62,
+        "total_tokens": 684,
+        "latency_ms": 49.1,
+        "estimated_cost_usd": 0.002174
+      }
+    },
+    {
+      "sample_id": "pw-037",
+      "raw_score": 1.905,
+      "normalized_prob": 0.0294,
+      "calibrated_prob": 0.4624,
+      "predicted_pass": false,
+      "human_score": 2,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.91, p_pass=0.030).",
+      "parse_error": null,
+      "trial_scores": [
+        1.91,
+        1.9
+      ],
+      "usage": {
+        "prompt_tokens": 596,
+        "completion_tokens": 62,
+        "total_tokens": 658,
+        "latency_ms": 48.03,
+        "estimated_cost_usd": 0.00211
+      }
+    },
+    {
+      "sample_id": "pw-038",
+      "raw_score": 2.165,
+      "normalized_prob": 0.0662,
+      "calibrated_prob": 0.5513,
+      "predicted_pass": true,
+      "human_score": 1,
+      "human_pass": false,
+      "is_correct": false,
+      "rationale": "Context-grounding heuristic evaluation (score=2.22, p_pass=0.077).",
+      "parse_error": null,
+      "trial_scores": [
+        2.22,
+        2.11
+      ],
+      "usage": {
+        "prompt_tokens": 608,
+        "completion_tokens": 62,
+        "total_tokens": 670,
+        "latency_ms": 33.89,
+        "estimated_cost_usd": 0.00214
+      }
+    },
+    {
+      "sample_id": "pw-039",
+      "raw_score": 1.04,
+      "normalized_prob": 0.0015,
+      "calibrated_prob": 0.0124,
+      "predicted_pass": false,
+      "human_score": 1,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.08, p_pass=0.002).",
+      "parse_error": null,
+      "trial_scores": [
+        1.08,
+        1.0
+      ],
+      "usage": {
+        "prompt_tokens": 614,
+        "completion_tokens": 62,
+        "total_tokens": 676,
+        "latency_ms": 39.97,
+        "estimated_cost_usd": 0.002154
+      }
+    },
+    {
+      "sample_id": "pw-040",
+      "raw_score": 1.11,
+      "normalized_prob": 0.0024,
+      "calibrated_prob": 0.0123,
+      "predicted_pass": false,
+      "human_score": 2,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.00, p_pass=0.002).",
+      "parse_error": null,
+      "trial_scores": [
+        1.0,
+        1.22
+      ],
+      "usage": {
+        "prompt_tokens": 570,
+        "completion_tokens": 62,
+        "total_tokens": 632,
+        "latency_ms": 41.37,
+        "estimated_cost_usd": 0.002044
+      }
+    },
+    {
+      "sample_id": "pw-041",
+      "raw_score": 1.0,
+      "normalized_prob": 0.0014,
+      "calibrated_prob": 0.0113,
+      "predicted_pass": false,
+      "human_score": 1,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.00, p_pass=0.002).",
+      "parse_error": null,
+      "trial_scores": [
+        1.0,
+        1.0
+      ],
+      "usage": {
+        "prompt_tokens": 620,
+        "completion_tokens": 62,
         "total_tokens": 682,
+        "latency_ms": 39.0,
+        "estimated_cost_usd": 0.00217
+      }
+    },
+    {
+      "sample_id": "pw-042",
+      "raw_score": 1.03,
+      "normalized_prob": 0.0016,
+      "calibrated_prob": 0.0136,
+      "predicted_pass": false,
+      "human_score": 1,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.06, p_pass=0.002).",
+      "parse_error": null,
+      "trial_scores": [
+        1.06,
+        1.0
+      ],
+      "usage": {
+        "prompt_tokens": 608,
+        "completion_tokens": 62,
+        "total_tokens": 670,
+        "latency_ms": 40.45,
+        "estimated_cost_usd": 0.00214
+      }
+    },
+    {
+      "sample_id": "pw-043",
+      "raw_score": 1.09,
+      "normalized_prob": 0.0021,
+      "calibrated_prob": 0.0103,
+      "predicted_pass": false,
+      "human_score": 2,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.00, p_pass=0.001).",
+      "parse_error": null,
+      "trial_scores": [
+        1.0,
+        1.18
+      ],
+      "usage": {
+        "prompt_tokens": 586,
+        "completion_tokens": 62,
+        "total_tokens": 648,
+        "latency_ms": 42.95,
+        "estimated_cost_usd": 0.002086
+      }
+    },
+    {
+      "sample_id": "pw-044",
+      "raw_score": 1.01,
+      "normalized_prob": 0.0014,
+      "calibrated_prob": 0.006,
+      "predicted_pass": false,
+      "human_score": 1,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.02, p_pass=0.002).",
+      "parse_error": null,
+      "trial_scores": [
+        1.02,
+        1.0
+      ],
+      "usage": {
+        "prompt_tokens": 634,
+        "completion_tokens": 62,
+        "total_tokens": 696,
+        "latency_ms": 50.68,
+        "estimated_cost_usd": 0.002204
+      }
+    },
+    {
+      "sample_id": "pw-045",
+      "raw_score": 2.3,
+      "normalized_prob": 0.0988,
+      "calibrated_prob": 0.8402,
+      "predicted_pass": true,
+      "human_score": 1,
+      "human_pass": false,
+      "is_correct": false,
+      "rationale": "Context-grounding heuristic evaluation (score=2.21, p_pass=0.074).",
+      "parse_error": null,
+      "trial_scores": [
+        2.21,
+        2.39
+      ],
+      "usage": {
+        "prompt_tokens": 594,
+        "completion_tokens": 62,
+        "total_tokens": 656,
+        "latency_ms": 55.72,
+        "estimated_cost_usd": 0.002106
+      }
+    },
+    {
+      "sample_id": "pw-046",
+      "raw_score": 1.175,
+      "normalized_prob": 0.0033,
+      "calibrated_prob": 0.0478,
+      "predicted_pass": false,
+      "human_score": 2,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.02, p_pass=0.002).",
+      "parse_error": null,
+      "trial_scores": [
+        1.02,
+        1.33
+      ],
+      "usage": {
+        "prompt_tokens": 588,
+        "completion_tokens": 62,
+        "total_tokens": 650,
+        "latency_ms": 36.77,
+        "estimated_cost_usd": 0.00209
+      }
+    },
+    {
+      "sample_id": "pw-047",
+      "raw_score": 1.89,
+      "normalized_prob": 0.0294,
+      "calibrated_prob": 0.4167,
+      "predicted_pass": false,
+      "human_score": 1,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=2.00, p_pass=0.039).",
+      "parse_error": null,
+      "trial_scores": [
+        2.0,
+        1.78
+      ],
+      "usage": {
+        "prompt_tokens": 614,
+        "completion_tokens": 62,
+        "total_tokens": 676,
+        "latency_ms": 45.05,
+        "estimated_cost_usd": 0.002154
+      }
+    },
+    {
+      "sample_id": "pw-048",
+      "raw_score": 1.04,
+      "normalized_prob": 0.0019,
+      "calibrated_prob": 0.017,
+      "predicted_pass": false,
+      "human_score": 1,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.08, p_pass=0.002).",
+      "parse_error": null,
+      "trial_scores": [
+        1.08,
+        1.0
+      ],
+      "usage": {
+        "prompt_tokens": 598,
+        "completion_tokens": 62,
+        "total_tokens": 660,
+        "latency_ms": 43.9,
+        "estimated_cost_usd": 0.002116
+      }
+    },
+    {
+      "sample_id": "pw-049",
+      "raw_score": 1.145,
+      "normalized_prob": 0.0027,
+      "calibrated_prob": 0.0143,
+      "predicted_pass": false,
+      "human_score": 2,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.22, p_pass=0.003).",
+      "parse_error": null,
+      "trial_scores": [
+        1.22,
+        1.07
+      ],
+      "usage": {
+        "prompt_tokens": 582,
+        "completion_tokens": 62,
+        "total_tokens": 644,
+        "latency_ms": 42.63,
+        "estimated_cost_usd": 0.002076
+      }
+    },
+    {
+      "sample_id": "pw-050",
+      "raw_score": 1.11,
+      "normalized_prob": 0.0024,
+      "calibrated_prob": 0.0228,
+      "predicted_pass": false,
+      "human_score": 1,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.16, p_pass=0.003).",
+      "parse_error": null,
+      "trial_scores": [
+        1.16,
+        1.06
+      ],
+      "usage": {
+        "prompt_tokens": 602,
+        "completion_tokens": 62,
+        "total_tokens": 664,
+        "latency_ms": 43.64,
+        "estimated_cost_usd": 0.002126
+      }
+    },
+    {
+      "sample_id": "pw-051",
+      "raw_score": 1.0,
+      "normalized_prob": 0.001,
+      "calibrated_prob": 0.0039,
+      "predicted_pass": false,
+      "human_score": 1,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.00, p_pass=0.001).",
+      "parse_error": null,
+      "trial_scores": [
+        1.0,
+        1.0
+      ],
+      "usage": {
+        "prompt_tokens": 608,
+        "completion_tokens": 62,
+        "total_tokens": 670,
         "latency_ms": 45.11,
-        "estimated_cost_usd": 0.002184
+        "estimated_cost_usd": 0.00214
       }
     },
     {
       "sample_id": "pw-052",
-      "raw_score": 2.955,
-      "normalized_prob": 0.3934,
-      "calibrated_prob": 0.5536,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=2.95, p_pass=0.392).",
+      "raw_score": 1.405,
+      "normalized_prob": 0.006,
+      "calibrated_prob": 0.0936,
+      "predicted_pass": false,
+      "human_score": 2,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.40, p_pass=0.006).",
+      "parse_error": null,
       "trial_scores": [
-        2.95,
-        2.96
+        1.4,
+        1.41
       ],
       "usage": {
-        "prompt_tokens": 576,
-        "completion_tokens": 64,
-        "total_tokens": 640,
+        "prompt_tokens": 574,
+        "completion_tokens": 62,
+        "total_tokens": 636,
         "latency_ms": 47.28,
-        "estimated_cost_usd": 0.00208
+        "estimated_cost_usd": 0.002054
       }
     },
     {
       "sample_id": "pw-053",
-      "raw_score": 3.075,
-      "normalized_prob": 0.4587,
-      "calibrated_prob": 0.7764,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=2.89, p_pass=0.358).",
+      "raw_score": 1.765,
+      "normalized_prob": 0.02,
+      "calibrated_prob": 0.3079,
+      "predicted_pass": false,
+      "human_score": 2,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.66, p_pass=0.014).",
+      "parse_error": null,
       "trial_scores": [
-        2.89,
-        3.26
+        1.66,
+        1.87
       ],
       "usage": {
-        "prompt_tokens": 636,
-        "completion_tokens": 64,
-        "total_tokens": 700,
+        "prompt_tokens": 594,
+        "completion_tokens": 62,
+        "total_tokens": 656,
         "latency_ms": 40.48,
-        "estimated_cost_usd": 0.00223
+        "estimated_cost_usd": 0.002106
       }
     },
     {
       "sample_id": "pw-054",
-      "raw_score": 2.75,
-      "normalized_prob": 0.314,
-      "calibrated_prob": 0.3544,
+      "raw_score": 1.435,
+      "normalized_prob": 0.0078,
+      "calibrated_prob": 0.095,
       "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=2.42, p_pass=0.168).",
+      "human_score": 1,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.25, p_pass=0.004).",
+      "parse_error": null,
       "trial_scores": [
-        2.42,
-        3.08
+        1.25,
+        1.62
       ],
       "usage": {
-        "prompt_tokens": 586,
-        "completion_tokens": 64,
-        "total_tokens": 650,
+        "prompt_tokens": 594,
+        "completion_tokens": 62,
+        "total_tokens": 656,
         "latency_ms": 49.44,
         "estimated_cost_usd": 0.002106
       }
     },
     {
       "sample_id": "pw-055",
-      "raw_score": 2.82,
-      "normalized_prob": 0.3531,
-      "calibrated_prob": 0.4891,
+      "raw_score": 1.145,
+      "normalized_prob": 0.0027,
+      "calibrated_prob": 0.0145,
       "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=3.22, p_pass=0.540).",
+      "human_score": 1,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.29, p_pass=0.004).",
+      "parse_error": null,
       "trial_scores": [
-        3.22,
-        2.42
+        1.29,
+        1.0
       ],
       "usage": {
-        "prompt_tokens": 608,
-        "completion_tokens": 64,
-        "total_tokens": 672,
+        "prompt_tokens": 606,
+        "completion_tokens": 62,
+        "total_tokens": 668,
         "latency_ms": 41.39,
-        "estimated_cost_usd": 0.00216
+        "estimated_cost_usd": 0.002136
       }
     },
     {
       "sample_id": "pw-056",
-      "raw_score": 2.76,
-      "normalized_prob": 0.3026,
-      "calibrated_prob": 0.3845,
+      "raw_score": 1.01,
+      "normalized_prob": 0.0014,
+      "calibrated_prob": 0.0116,
       "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=2.61, p_pass=0.234).",
+      "human_score": 2,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.00, p_pass=0.001).",
+      "parse_error": null,
       "trial_scores": [
-        2.61,
-        2.91
+        1.0,
+        1.02
       ],
       "usage": {
-        "prompt_tokens": 574,
-        "completion_tokens": 64,
-        "total_tokens": 638,
+        "prompt_tokens": 580,
+        "completion_tokens": 62,
+        "total_tokens": 642,
         "latency_ms": 44.01,
-        "estimated_cost_usd": 0.002076
+        "estimated_cost_usd": 0.00207
       }
     },
     {
       "sample_id": "pw-057",
-      "raw_score": 3.215,
-      "normalized_prob": 0.5369,
-      "calibrated_prob": 0.8532,
-      "predicted_pass": true,
-      "rationale": "Evaluated groundedness and rubric alignment (score=3.17, p_pass=0.511).",
+      "raw_score": 1.025,
+      "normalized_prob": 0.0018,
+      "calibrated_prob": 0.016,
+      "predicted_pass": false,
+      "human_score": 1,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.00, p_pass=0.002).",
+      "parse_error": null,
       "trial_scores": [
-        3.17,
-        3.26
+        1.0,
+        1.05
       ],
       "usage": {
-        "prompt_tokens": 636,
-        "completion_tokens": 64,
-        "total_tokens": 700,
+        "prompt_tokens": 588,
+        "completion_tokens": 62,
+        "total_tokens": 650,
         "latency_ms": 44.71,
-        "estimated_cost_usd": 0.00223
+        "estimated_cost_usd": 0.00209
       }
     },
     {
       "sample_id": "pw-058",
-      "raw_score": 2.735,
-      "normalized_prob": 0.2867,
-      "calibrated_prob": 0.3768,
+      "raw_score": 1.285,
+      "normalized_prob": 0.0042,
+      "calibrated_prob": 0.0261,
       "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=2.69, p_pass=0.266).",
+      "human_score": 2,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.26, p_pass=0.004).",
+      "parse_error": null,
       "trial_scores": [
-        2.69,
-        2.78
+        1.26,
+        1.31
       ],
       "usage": {
-        "prompt_tokens": 584,
-        "completion_tokens": 64,
-        "total_tokens": 648,
+        "prompt_tokens": 582,
+        "completion_tokens": 62,
+        "total_tokens": 644,
         "latency_ms": 43.24,
-        "estimated_cost_usd": 0.0021
+        "estimated_cost_usd": 0.002076
       }
     },
     {
       "sample_id": "pw-059",
-      "raw_score": 2.71,
-      "normalized_prob": 0.2773,
-      "calibrated_prob": 0.3606,
+      "raw_score": 1.0,
+      "normalized_prob": 0.001,
+      "calibrated_prob": 0.0076,
       "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=2.60, p_pass=0.231).",
+      "human_score": 2,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.00, p_pass=0.001).",
+      "parse_error": null,
       "trial_scores": [
-        2.6,
-        2.82
+        1.0,
+        1.0
       ],
       "usage": {
-        "prompt_tokens": 626,
-        "completion_tokens": 64,
-        "total_tokens": 690,
+        "prompt_tokens": 574,
+        "completion_tokens": 62,
+        "total_tokens": 636,
         "latency_ms": 46.1,
-        "estimated_cost_usd": 0.002204
+        "estimated_cost_usd": 0.002054
       }
     },
     {
       "sample_id": "pw-060",
-      "raw_score": 2.785,
-      "normalized_prob": 0.3197,
-      "calibrated_prob": 0.3633,
+      "raw_score": 1.07,
+      "normalized_prob": 0.0018,
+      "calibrated_prob": 0.0085,
       "predicted_pass": false,
-      "rationale": "Evaluated groundedness and rubric alignment (score=3.04, p_pass=0.437).",
+      "human_score": 2,
+      "human_pass": false,
+      "is_correct": true,
+      "rationale": "Context-grounding heuristic evaluation (score=1.14, p_pass=0.003).",
+      "parse_error": null,
       "trial_scores": [
-        3.04,
-        2.53
+        1.14,
+        1.0
       ],
       "usage": {
-        "prompt_tokens": 582,
-        "completion_tokens": 64,
-        "total_tokens": 646,
+        "prompt_tokens": 602,
+        "completion_tokens": 62,
+        "total_tokens": 664,
         "latency_ms": 35.36,
-        "estimated_cost_usd": 0.002096
+        "estimated_cost_usd": 0.002126
       }
     }
   ],

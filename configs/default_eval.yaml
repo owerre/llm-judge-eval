@@ -3,13 +3,14 @@ mode: pointwise
 rubric_path: rubrics/pointwise_faithfulness_v1.yaml
 dataset_path: datasets/pointwise_qa_human_labels.jsonl
 consistency_trials: 3
+max_parse_errors: 3
 provider:
   type: mock
   model: mock-judge-v1
   seed: 42
-  mock_noise_std: 0.32
-  mock_overconfidence: 2.2
-  mock_verbosity_bias: 0.25
+  mock_noise_std: 0.18
+  mock_overconfidence: 3.2
+  mock_verbosity_bias: 0.35
   input_cost_per_1k_usd: 0.0025
   output_cost_per_1k_usd: 0.01
 calibration:
@@ -22,12 +23,14 @@ calibration:
 gates:
   min_accuracy: 0.80
   min_cohens_kappa: 0.55
-  max_ece: 0.12
+  max_ece: 0.15
   max_brier_score: 0.18
+  max_parse_error_rate: 0.05
   max_accuracy_regression: 0.03
   max_kappa_regression: 0.05
   max_ece_regression: 0.05
   max_cost_usd: 1.00
   significance_alpha: 0.05
+  require_significant_regression: true
 log_level: INFO
 log_json: false

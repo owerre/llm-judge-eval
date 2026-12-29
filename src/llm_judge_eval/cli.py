@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import typer
+from dotenv import load_dotenv
 from rich.console import Console
 from rich.table import Table
 
@@ -61,6 +62,7 @@ def evaluate(
     json_logs: bool = typer.Option(False, "--json-logs", help="Emit structured JSON logs."),
 ) -> None:
     """Run an LLM-as-a-Judge evaluation, calibration, and bias audit."""
+    load_dotenv()
     cfg = load_config(config)
     configure_logging(level=cfg.log_level, json_format=json_logs or cfg.log_json)
     report = run_evaluation(cfg)
@@ -81,6 +83,7 @@ def ci_gate(
     json_logs: bool = typer.Option(False, "--json-logs", help="Emit structured JSON logs."),
 ) -> None:
     """Run evaluation and enforce quality & regression gates (exits non-zero on failure)."""
+    load_dotenv()
     cfg = load_config(config)
     configure_logging(level=cfg.log_level, json_format=json_logs or cfg.log_json)
     candidate = run_evaluation(cfg)

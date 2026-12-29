@@ -21,32 +21,58 @@ def _paired_significance(
     candidate: EvaluationReport,
     alpha: float,
 ) -> list[SignificanceTestResult]:
+    """Run paired statistical tests on true correctness (McNemar) and Brier error (permutation)."""
     tests: list[SignificanceTestResult] = []
     if baseline.mode == "pointwise" and candidate.mode == "pointwise":
         base_by_id = {r.sample_id: r for r in baseline.pointwise_results}
         cand_by_id = {r.sample_id: r for r in candidate.pointwise_results}
         common = sorted(set(base_by_id) & set(cand_by_id))
         if len(common) >= 5:
-            base_probs = [
-                _pointwise_prob(base_by_id[i].calibrated_prob, base_by_id[i].normalized_prob)
+            # 1. Exact McNemar test on paired correctness (not raw pass/fail predictions)
+            if all(
+                base_by_id[i].is_correct is not None and cand_by_id[i].is_correct is not None
                 for i in common
-            ]
-            cand_probs = [
-                _pointwise_prob(cand_by_id[i].calibrated_prob, cand_by_id[i].normalized_prob)
+            ):
+                base_corr = [1 if base_by_id[i].is_correct else 0 for i in common]
+                cand_corr = [1 if cand_by_id[i].is_correct else 0 for i in common]
+                tests.append(mcnemar_test(base_corr, cand_corr, alpha=alpha))
+
+            # 2. Paired permutation test on per-sample Brier error (p - y)^2
+            if all(
+                base_by_id[i].human_pass is not None and cand_by_id[i].human_pass is not None
                 for i in common
-            ]
-            tests.append(paired_permutation_test(base_probs, cand_probs, alpha=alpha))
-            base_pass = [1 if base_by_id[i].predicted_pass else 0 for i in common]
-            cand_pass = [1 if cand_by_id[i].predicted_pass else 0 for i in common]
-            tests.append(mcnemar_test(base_pass, cand_pass, alpha=alpha))
+            ):
+                base_err = [
+                    (
+                        _pointwise_prob(
+                            base_by_id[i].calibrated_prob, base_by_id[i].normalized_prob
+                        )
+                        - (1.0 if base_by_id[i].human_pass else 0.0)
+                    )
+                    ** 2
+                    for i in common
+                ]
+                cand_err = [
+                    (
+                        _pointwise_prob(
+                            cand_by_id[i].calibrated_prob, cand_by_id[i].normalized_prob
+                        )
+                        - (1.0 if cand_by_id[i].human_pass else 0.0)
+                    )
+                    ** 2
+                    for i in common
+                ]
+                tests.append(paired_permutation_test(base_err, cand_err, alpha=alpha))
     elif baseline.mode == "pairwise" and candidate.mode == "pairwise":
         pw_base = {r.sample_id: r for r in baseline.pairwise_results}
         pw_cand = {r.sample_id: r for r in candidate.pairwise_results}
         common = sorted(set(pw_base) & set(pw_cand))
-        if len(common) >= 5:
-            base_confs = [pw_base[i].confidence for i in common]
-            cand_confs = [pw_cand[i].confidence for i in common]
-            tests.append(paired_permutation_test(base_confs, cand_confs, alpha=alpha))
+        if len(common) >= 5 and all(
+            pw_base[i].is_correct is not None and pw_cand[i].is_correct is not None for i in common
+        ):
+            base_corr = [1 if pw_base[i].is_correct else 0 for i in common]
+            cand_corr = [1 if pw_cand[i].is_correct else 0 for i in common]
+            tests.append(mcnemar_test(base_corr, cand_corr, alpha=alpha))
     return tests
 
 
@@ -112,6 +138,18 @@ def evaluate_quality_gate(
                 ),
             )
         )
+    parse_err_rate = round(candidate.parse_errors / max(1, m.n_samples), 4)
+    checks.append(
+        MetricCheck(
+            name="max_parse_error_rate",
+            passed=parse_err_rate <= thresholds.max_parse_error_rate,
+            actual=parse_err_rate,
+            threshold=thresholds.max_parse_error_rate,
+            message=(
+                f"Parse error rate {parse_err_rate:.4f} <= {thresholds.max_parse_error_rate:.4f}"
+            ),
+        )
+    )
     checks.append(
         MetricCheck(
             name="max_cost_usd",
@@ -125,68 +163,99 @@ def evaluate_quality_gate(
         )
     )
 
-    # 2. Baseline regression checks & statistical significance
+    # 2. Baseline compatibility & statistically grounded regression checks
     significance: list[SignificanceTestResult] = []
     if baseline is not None:
-        significance = _paired_significance(baseline, candidate, thresholds.significance_alpha)
-        any_sig = any(t.statistically_significant for t in significance)
-
-        acc_delta = round(m.accuracy - baseline.metrics.accuracy, 4)
-        acc_regressed = (-acc_delta) > thresholds.max_accuracy_regression
-        acc_failed = acc_regressed and (not thresholds.require_significant_regression or any_sig)
+        same_mode = baseline.mode == candidate.mode
+        same_dataset = (
+            not baseline.dataset_fingerprint
+            or not candidate.dataset_fingerprint
+            or baseline.dataset_fingerprint == candidate.dataset_fingerprint
+        )
         checks.append(
             MetricCheck(
-                name="accuracy_regression",
-                passed=not acc_failed,
-                actual=m.accuracy,
-                baseline=baseline.metrics.accuracy,
-                delta=acc_delta,
-                threshold=-thresholds.max_accuracy_regression,
+                name="baseline_dataset_match",
+                passed=same_mode and same_dataset,
+                actual=1.0 if (same_mode and same_dataset) else 0.0,
+                threshold=1.0,
                 message=(
-                    f"Accuracy delta {acc_delta:+.4f} vs baseline {baseline.metrics.accuracy:.4f} "
-                    f"(max allowed drop: {thresholds.max_accuracy_regression:.4f})"
+                    "Baseline and candidate share mode and dataset fingerprint"
+                    if (same_mode and same_dataset)
+                    else (
+                        f"Baseline mismatch: mode ({baseline.mode} vs {candidate.mode}) or "
+                        f"dataset fingerprint ({baseline.dataset_fingerprint} vs "
+                        f"{candidate.dataset_fingerprint})"
+                    )
                 ),
             )
         )
 
-        kappa_delta = round(m.cohens_kappa - baseline.metrics.cohens_kappa, 4)
-        kappa_regressed = (-kappa_delta) > thresholds.max_kappa_regression
-        kappa_failed = kappa_regressed and (
-            not thresholds.require_significant_regression or any_sig
-        )
-        checks.append(
-            MetricCheck(
-                name="kappa_regression",
-                passed=not kappa_failed,
-                actual=m.cohens_kappa,
-                baseline=baseline.metrics.cohens_kappa,
-                delta=kappa_delta,
-                threshold=-thresholds.max_kappa_regression,
-                message=(
-                    f"Kappa delta {kappa_delta:+.4f} vs baseline "
-                    f"{baseline.metrics.cohens_kappa:.4f} "
-                    f"(max allowed drop: {thresholds.max_kappa_regression:.4f})"
-                ),
-            )
-        )
+        if same_mode and same_dataset:
+            significance = _paired_significance(baseline, candidate, thresholds.significance_alpha)
+            any_sig = any(t.statistically_significant for t in significance)
 
-        if m.ece is not None and baseline.metrics.ece is not None:
-            ece_delta = round(m.ece - baseline.metrics.ece, 4)
-            ece_failed = ece_delta > thresholds.max_ece_regression
+            acc_delta = round(m.accuracy - baseline.metrics.accuracy, 4)
+            acc_regressed = (-acc_delta) > thresholds.max_accuracy_regression
+            acc_failed = acc_regressed and (
+                not thresholds.require_significant_regression or any_sig
+            )
             checks.append(
                 MetricCheck(
-                    name="ece_regression",
-                    passed=not ece_failed,
-                    actual=m.ece,
-                    baseline=baseline.metrics.ece,
-                    delta=ece_delta,
-                    threshold=thresholds.max_ece_regression,
+                    name="accuracy_regression",
+                    passed=not acc_failed,
+                    actual=m.accuracy,
+                    baseline=baseline.metrics.accuracy,
+                    delta=acc_delta,
+                    threshold=-thresholds.max_accuracy_regression,
                     message=(
-                        f"ECE delta {ece_delta:+.4f} vs baseline {baseline.metrics.ece:.4f} "
-                        f"(max allowed increase: {thresholds.max_ece_regression:.4f})"
+                        f"Accuracy delta {acc_delta:+.4f} vs baseline "
+                        f"{baseline.metrics.accuracy:.4f} "
+                        f"(max allowed drop: {thresholds.max_accuracy_regression:.4f})"
                     ),
                 )
             )
+
+            kappa_delta = round(m.cohens_kappa - baseline.metrics.cohens_kappa, 4)
+            kappa_regressed = (-kappa_delta) > thresholds.max_kappa_regression
+            kappa_failed = kappa_regressed and (
+                not thresholds.require_significant_regression or any_sig
+            )
+            checks.append(
+                MetricCheck(
+                    name="kappa_regression",
+                    passed=not kappa_failed,
+                    actual=m.cohens_kappa,
+                    baseline=baseline.metrics.cohens_kappa,
+                    delta=kappa_delta,
+                    threshold=-thresholds.max_kappa_regression,
+                    message=(
+                        f"Kappa delta {kappa_delta:+.4f} vs baseline "
+                        f"{baseline.metrics.cohens_kappa:.4f} "
+                        f"(max allowed drop: {thresholds.max_kappa_regression:.4f})"
+                    ),
+                )
+            )
+
+            if m.ece is not None and baseline.metrics.ece is not None:
+                ece_delta = round(m.ece - baseline.metrics.ece, 4)
+                ece_failed = ece_delta > thresholds.max_ece_regression and (
+                    not thresholds.require_significant_regression or any_sig
+                )
+                checks.append(
+                    MetricCheck(
+                        name="ece_regression",
+                        passed=not ece_failed,
+                        actual=m.ece,
+                        baseline=baseline.metrics.ece,
+                        delta=ece_delta,
+                        threshold=thresholds.max_ece_regression,
+                        message=(
+                            f"ECE delta {ece_delta:+.4f} vs baseline "
+                            f"{baseline.metrics.ece:.4f} "
+                            f"(max allowed increase: {thresholds.max_ece_regression:.4f})"
+                        ),
+                    )
+                )
 
     passed = all(c.passed for c in checks)
     failed_names = [c.name for c in checks if not c.passed]

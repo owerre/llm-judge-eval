@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from pathlib import Path
 
@@ -23,6 +24,11 @@ from llm_judge_eval.stats import (
 logger = logging.getLogger("llm_judge_eval.pipeline")
 
 
+def _fingerprint_ids(sample_ids: list[str]) -> str:
+    joined = "|".join(sorted(sample_ids))
+    return hashlib.sha256(joined.encode("utf-8")).hexdigest()[:16]
+
+
 def run_evaluation(
     config: EvalConfig,
     *,
@@ -40,7 +46,13 @@ def run_evaluation(
 
     rubric = load_rubric(rubric_path)
     active_provider = provider if provider is not None else build_provider(config.provider)
-    engine = JudgeEngine(active_provider, rubric)
+    engine = JudgeEngine(
+        active_provider,
+        rubric,
+        max_retries=config.provider.max_retries,
+        max_parse_errors=config.max_parse_errors,
+    )
+    is_simulated = active_provider.name == "mock"
 
     log_event(
         logger,
@@ -56,6 +68,7 @@ def run_evaluation(
 
     if config.mode == "pointwise":
         samples = load_pointwise_dataset(dataset_path)
+        fingerprint = _fingerprint_ids([s.sample_id for s in samples])
         judgments, usage = engine.evaluate_pointwise(
             samples, consistency_trials=config.consistency_trials
         )
@@ -72,23 +85,27 @@ def run_evaluation(
                 method=config.calibration.method,
                 n_folds=config.calibration.n_folds,
                 ece_bins=config.calibration.ece_bins,
+                pass_threshold=rubric.pass_threshold,
                 seed=config.calibration.seed,
             )
             for s, cal_p in zip(samples, oof_probs, strict=True):
                 j = by_id[s.sample_id]
                 j.calibrated_prob = round(float(cal_p), 4)
                 j.predicted_pass = j.calibrated_prob >= rubric.pass_threshold
+                j.is_correct = j.predicted_pass == s.human_pass
 
         metrics = compute_pointwise_metrics(
             samples,
             judgments,
             use_calibrated=config.calibration.method != "none",
+            pass_threshold=rubric.pass_threshold,
             ece_bins=config.calibration.ece_bins,
             n_bootstrap=config.calibration.n_bootstrap,
             confidence_level=config.calibration.confidence_level,
             seed=config.calibration.seed,
         )
         bias = compute_pointwise_bias(samples, judgments)
+        parse_errors = sum(1 for j in judgments if j.parse_error is not None)
 
         return EvaluationReport(
             run_name=config.run_name,
@@ -98,6 +115,10 @@ def run_evaluation(
             rubric_id=rubric.id,
             rubric_version=rubric.version,
             dataset_path=str(config.dataset_path),
+            dataset_fingerprint=fingerprint,
+            pass_threshold=rubric.pass_threshold,
+            parse_errors=parse_errors,
+            simulated_telemetry=is_simulated,
             metrics=metrics,
             calibration=calibration_summary,
             bias=bias,
@@ -106,8 +127,8 @@ def run_evaluation(
             metadata={"consistency_trials": config.consistency_trials},
         )
 
-    # Pairwise mode
     pw_samples = load_pairwise_dataset(dataset_path)
+    fingerprint = _fingerprint_ids([s.sample_id for s in pw_samples])
     pw_judgments, usage = engine.evaluate_pairwise(
         pw_samples, check_position_swap=config.check_position_swap
     )
@@ -119,6 +140,7 @@ def run_evaluation(
         seed=config.calibration.seed,
     )
     bias = compute_pairwise_bias(pw_samples, pw_judgments)
+    parse_errors = sum(1 for j in pw_judgments if j.parse_error is not None)
 
     return EvaluationReport(
         run_name=config.run_name,
@@ -128,6 +150,10 @@ def run_evaluation(
         rubric_id=rubric.id,
         rubric_version=rubric.version,
         dataset_path=str(config.dataset_path),
+        dataset_fingerprint=fingerprint,
+        pass_threshold=rubric.pass_threshold,
+        parse_errors=parse_errors,
+        simulated_telemetry=is_simulated,
         metrics=metrics,
         calibration=None,
         bias=bias,

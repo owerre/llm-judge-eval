@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
-from scipy.stats import spearmanr
+from scipy.stats import rankdata, spearmanr
+from scipy.stats import t as t_dist
 
 from llm_judge_eval.schemas import (
     BiasDiagnostics,
@@ -23,20 +26,54 @@ def _safe_spearman(x: list[float], y: list[float]) -> tuple[float, float]:
     return round(rho, 4), round(pval, 6)
 
 
+def _partial_spearman(
+    x: list[float],
+    y: list[float],
+    z: list[float],
+) -> tuple[float, float]:
+    """Partial Spearman rank correlation between x and y controlling for covariate z.
+
+    Regresses rank(x) and rank(y) on rank(z) via OLS and correlates the residuals, avoiding
+    the regression-to-the-mean / clamping confound present in naive corr(length, judge - human).
+    """
+    n = len(x)
+    if n < 5 or len(set(x)) <= 1 or len(set(y)) <= 1:
+        return 0.0, 1.0
+    if len(set(z)) <= 1:
+        return _safe_spearman(x, y)
+
+    rx = rankdata(x)
+    ry = rankdata(y)
+    rz = rankdata(z)
+
+    design = np.column_stack([np.ones(n), rz])
+    bx, _, _, _ = np.linalg.lstsq(design, rx, rcond=None)
+    by, _, _, _ = np.linalg.lstsq(design, ry, rcond=None)
+    res_x = rx - design @ bx
+    res_y = ry - design @ by
+
+    denom = float(np.linalg.norm(res_x) * np.linalg.norm(res_y))
+    if denom <= 1e-12:
+        return 0.0, 1.0
+    r = float(np.clip(np.dot(res_x, res_y) / denom, -1.0, 1.0))
+    if abs(r) >= 1.0 - 1e-12:
+        return round(r, 4), 0.0
+
+    df = n - 3
+    t_stat = r * math.sqrt(df / max(1e-12, 1.0 - r * r))
+    p_val = float(2.0 * t_dist.sf(abs(t_stat), df))
+    return round(r, 4), round(p_val, 6)
+
+
 def compute_pointwise_bias(
     samples: list[PointwiseSample],
     judgments: list[PointwiseJudgment],
 ) -> BiasDiagnostics:
-    """Measure verbosity bias and multi-trial consistency on pointwise judgments.
-
-    Verbosity bias is measured both as raw correlation(length, judge_score) and crucially as
-    correlation(length, judge_score - human_score), which isolates genuine length bias from
-    cases where longer answers are legitimately more complete.
-    """
+    """Measure verbosity bias (raw and partial controlling for human_score) and consistency."""
     by_id = {j.sample_id: j for j in judgments}
     lengths: list[float] = []
     judge_scores: list[float] = []
-    signed_errors: list[float] = []
+    human_scores: list[float] = []
 
     exact_matches: list[float] = []
     trial_stds: list[float] = []
@@ -46,7 +83,7 @@ def compute_pointwise_bias(
         j = by_id[s.sample_id]
         lengths.append(float(len(s.response)))
         judge_scores.append(j.raw_score)
-        signed_errors.append(j.raw_score - float(s.human_score))
+        human_scores.append(float(s.human_score))
         if len(j.trial_scores) >= 2:
             max_trials = max(max_trials, len(j.trial_scores))
             rounded = [round(t) for t in j.trial_scores]
@@ -54,13 +91,13 @@ def compute_pointwise_bias(
             trial_stds.append(float(np.std(j.trial_scores, ddof=0)))
 
     v_score_rho, v_score_p = _safe_spearman(lengths, judge_scores)
-    v_err_rho, v_err_p = _safe_spearman(lengths, signed_errors)
+    v_partial_rho, v_partial_p = _partial_spearman(lengths, judge_scores, human_scores)
 
     return BiasDiagnostics(
         verbosity_score_spearman=v_score_rho,
         verbosity_score_p_value=v_score_p,
-        verbosity_error_spearman=v_err_rho,
-        verbosity_error_p_value=v_err_p,
+        verbosity_error_spearman=v_partial_rho,
+        verbosity_error_p_value=v_partial_p,
         consistency_exact_match=round(float(np.mean(exact_matches)), 4) if exact_matches else None,
         consistency_mean_std=round(float(np.mean(trial_stds)), 4) if trial_stds else None,
         consistency_n_trials=max_trials,
@@ -90,22 +127,25 @@ def compute_pairwise_bias(
                     slot1_picks += 1
             if j.preference_ba_mapped is not None and j.preference_ba_mapped != "tie":
                 total_slots += 1
-                # In swapped presentation (B first, A second), picking slot 1 maps back to "B"
                 if j.preference_ba_mapped == "B":
                     slot1_picks += 1
         first_slot_rate = round(slot1_picks / total_slots, 4) if total_slots > 0 else 0.5
 
-    # Verbosity bias in pairwise: does length(A) - length(B) correlate with choosing A over B?
     len_diffs: list[float] = []
     pref_num: list[float] = []
+    human_num: list[float] = []
     for s in samples:
         j = by_id[s.sample_id]
         len_diffs.append(float(len(s.response_a) - len(s.response_b)))
         pref_num.append(
             1.0 if j.final_preference == "A" else -1.0 if j.final_preference == "B" else 0.0
         )
+        human_num.append(
+            1.0 if s.human_preference == "A" else -1.0 if s.human_preference == "B" else 0.0
+        )
 
     v_rho, v_p = _safe_spearman(len_diffs, pref_num)
+    v_partial_rho, v_partial_p = _partial_spearman(len_diffs, pref_num, human_num)
 
     return BiasDiagnostics(
         position_flip_rate=flip_rate,
@@ -113,4 +153,6 @@ def compute_pairwise_bias(
         position_n_pairs=len(checked),
         verbosity_score_spearman=v_rho,
         verbosity_score_p_value=v_p,
+        verbosity_error_spearman=v_partial_rho,
+        verbosity_error_p_value=v_partial_p,
     )

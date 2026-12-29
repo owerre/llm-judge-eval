@@ -6,13 +6,15 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from llm_judge_eval.schemas import CalibrationMethod, EvalMode
 
 
 class ProviderConfig(BaseModel):
     """LLM judge provider configuration."""
+
+    model_config = ConfigDict(extra="forbid")
 
     type: Literal["mock", "openai_compat"] = "mock"
     model: str = "mock-judge-v1"
@@ -27,15 +29,17 @@ class ProviderConfig(BaseModel):
     output_cost_per_1k_usd: float = Field(default=0.01, ge=0.0)
     # Deterministic simulation controls (used only when type == "mock")
     seed: int = 42
-    mock_noise_std: float = Field(default=0.35, ge=0.0)
-    mock_overconfidence: float = Field(default=1.8, gt=0.0)
-    mock_verbosity_bias: float = Field(default=0.30, ge=0.0)
+    mock_noise_std: float = Field(default=0.18, ge=0.0)
+    mock_overconfidence: float = Field(default=3.2, gt=0.0)
+    mock_verbosity_bias: float = Field(default=0.35, ge=0.0)
     mock_position_bias: float = Field(default=0.12, ge=0.0, le=1.0)
     mock_quality_shift: float = Field(default=0.0)
 
 
 class CalibrationConfig(BaseModel):
     """Calibration and confidence interval settings."""
+
+    model_config = ConfigDict(extra="forbid")
 
     method: CalibrationMethod = "platt"
     n_folds: int = Field(default=5, ge=2, le=20)
@@ -48,21 +52,26 @@ class CalibrationConfig(BaseModel):
 class GateThresholds(BaseModel):
     """Configurable CI quality gate and regression thresholds."""
 
+    model_config = ConfigDict(extra="forbid")
+
     min_accuracy: float = Field(default=0.75, ge=0.0, le=1.0)
     min_cohens_kappa: float = Field(default=0.45, ge=-1.0, le=1.0)
     max_ece: float = Field(default=0.15, ge=0.0, le=1.0)
     max_brier_score: float = Field(default=0.25, ge=0.0, le=1.0)
     max_position_flip_rate: float = Field(default=0.25, ge=0.0, le=1.0)
+    max_parse_error_rate: float = Field(default=0.05, ge=0.0, le=1.0)
     max_accuracy_regression: float = Field(default=0.03, ge=0.0, le=1.0)
     max_kappa_regression: float = Field(default=0.05, ge=0.0, le=1.0)
     max_ece_regression: float = Field(default=0.05, ge=0.0, le=1.0)
     max_cost_usd: float = Field(default=5.0, ge=0.0)
     significance_alpha: float = Field(default=0.05, gt=0.0, lt=0.5)
-    require_significant_regression: bool = False
+    require_significant_regression: bool = True
 
 
 class EvalConfig(BaseModel):
     """Top-level configuration for an evaluation or CI run."""
+
+    model_config = ConfigDict(extra="forbid")
 
     run_name: str = "default-eval"
     mode: EvalMode = "pointwise"
@@ -70,6 +79,7 @@ class EvalConfig(BaseModel):
     dataset_path: str = "datasets/pointwise_qa_human_labels.jsonl"
     consistency_trials: int = Field(default=2, ge=1, le=10)
     check_position_swap: bool = True
+    max_parse_errors: int = Field(default=5, ge=0)
     provider: ProviderConfig = Field(default_factory=ProviderConfig)
     calibration: CalibrationConfig = Field(default_factory=CalibrationConfig)
     gates: GateThresholds = Field(default_factory=GateThresholds)

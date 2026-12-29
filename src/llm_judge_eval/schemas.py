@@ -85,7 +85,11 @@ class PointwiseJudgment(BaseModel):
     normalized_prob: float = Field(..., ge=0.0, le=1.0)
     calibrated_prob: float | None = Field(default=None, ge=0.0, le=1.0)
     predicted_pass: bool
+    human_score: int | None = None
+    human_pass: bool | None = None
+    is_correct: bool | None = None
     rationale: str = ""
+    parse_error: str | None = None
     trial_scores: list[float] = Field(default_factory=list)
     usage: UsageStats = Field(default_factory=UsageStats)
 
@@ -99,7 +103,10 @@ class PairwiseJudgment(BaseModel):
     final_preference: PairwisePreference
     confidence: float = Field(..., ge=0.0, le=1.0)
     position_consistent: bool | None = None
+    human_preference: PairwisePreference | None = None
+    is_correct: bool | None = None
     rationale: str = ""
+    parse_error: str | None = None
     usage: UsageStats = Field(default_factory=UsageStats)
 
 
@@ -174,6 +181,10 @@ class EvaluationReport(BaseModel):
     rubric_id: str
     rubric_version: str
     dataset_path: str
+    dataset_fingerprint: str = ""
+    pass_threshold: float = 0.5
+    parse_errors: int = 0
+    simulated_telemetry: bool = False
     metrics: ClassificationMetrics
     calibration: CalibrationSummary | None = None
     bias: BiasDiagnostics
