@@ -97,7 +97,20 @@ Compared with the most common vote on all 1,814 pairs:
 
 ### Can its confidence be trusted?
 
-Not as it is. Rating single answers by the share of comparisons they win, GPT-4 is too sure of itself. Calibration corrects this without changing how many answers it gets right.
+Not as it is. Calibration makes the judge's confidence honest: when it says 70%, people should prefer the answer about 70% of the time.
+
+Think of a weather app that says "50% chance of rain", but on those days it rains 70% of the time. Calibration learns to read its 50% as 70%. GPT-4 needs the same correction. Here its score is the share of comparisons an answer wins:
+
+| GPT-4's score | People preferred the answer | After calibration |
+| :--- | ---: | ---: |
+| about 20% | 12% | 12% |
+| about 50% | 70% | 70% |
+| about 60% | 84% | 83% |
+| about 100% | 88% | 91% |
+
+It was too harsh on middling answers and too sure about the best ones. This matters when a team accepts every answer above a set score. "Preferred" means the answer won at least half of its human comparisons.
+
+Calibration changes the confidence, not how many answers GPT-4 gets right:
 
 | 941 answers | Raw GPT-4 | After calibration |
 | :--- | ---: | ---: |
