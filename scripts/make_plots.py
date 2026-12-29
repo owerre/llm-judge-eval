@@ -16,6 +16,7 @@ import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
+from matplotlib.patches import Rectangle
 
 from llm_judge_eval.config import load_config
 from llm_judge_eval.datasets import load_pairwise_dataset
@@ -79,7 +80,16 @@ def _panel(theme: Theme, size: tuple[float, float], title: str, note: str) -> tu
     ax.tick_params(length=0, colors=theme.muted, labelsize=10)
     ax.set_axisbelow(True)
     ax.set_title(f"{title}\n", loc="left", color=theme.ink, fontsize=13, fontweight="bold")
-    ax.text(0, 1.02, note, transform=ax.transAxes, color=theme.muted, fontsize=10, va="bottom")
+    ax.annotate(
+        note,
+        (0, 1),
+        xycoords="axes fraction",
+        xytext=(0, 6),
+        textcoords="offset points",
+        color=theme.muted,
+        fontsize=10,
+        va="bottom",
+    )
     return fig, ax
 
 
@@ -111,57 +121,51 @@ def _by_group(
 
 
 def plot_calibration(reports: dict[str, EvaluationReport], theme: Theme) -> None:
-    fig, axes = plt.subplots(
-        1, len(reports), figsize=(9.6, 5.6), layout="constrained", facecolor=theme.surface
-    )
-    fig.suptitle(
+    fig, ax = _panel(
+        theme,
+        (7.4, 7.0),
         "Calibration makes both judges' confidence honest",
-        x=0.01,
-        ha="left",
-        color=theme.ink,
-        fontsize=13,
-        fontweight="bold",
+        "The closer to the dashed line, the more honest the confidence",
     )
-    ticks = np.linspace(0, 1, 6)
-    colors = (theme.judge, theme.second)
-    for ax, (name, report), color in zip(axes, reports.items(), colors, strict=True):
+    ax.plot([0, 1], [0, 1], color=theme.muted, linewidth=1.2, linestyle=(0, (4, 4)), zorder=1)
+    styles = ((theme.judge, "o"), (theme.second, "D"))
+    for (name, report), (color, marker) in zip(reports.items(), styles, strict=True):
         rows = report.pointwise_results
         passed = np.array([float(bool(r.human_pass)) for r in rows])
         raw = np.array([r.normalized_prob for r in rows])
         fixed = np.array([r.calibrated_prob for r in rows], dtype=float)
-        ax.set_facecolor(theme.surface)
-        ax.spines[:].set_visible(False)
-        ax.tick_params(length=0, colors=theme.muted, labelsize=10)
-        ax.set_axisbelow(True)
-        ax.plot([0, 1], [0, 1], color=theme.muted, linewidth=1.2, linestyle=(0, (4, 4)), zorder=1)
-        for (x, y), line_color, marker, label in (
-            (_by_score(raw, passed), theme.other, "s", f"Raw {name}"),
-            (_by_group(fixed, passed), color, "o", "After calibration"),
-        ):
-            ax.plot(
-                x,
-                y,
-                color=line_color,
-                marker=marker,
-                markersize=8,
-                linewidth=2,
-                markeredgecolor=theme.surface,
-                markeredgewidth=1.5,
-                label=label,
-                zorder=3,
-            )
-        ax.set(xlim=(-0.03, 1.03), ylim=(-0.03, 1.03), aspect="equal")
-        ax.set_xticks(ticks, [f"{t:.0%}" for t in ticks])
-        ax.set_yticks(ticks, [f"{t:.0%}" for t in ticks])
-        ax.grid(color=theme.grid, linewidth=0.8)
-        ax.set_xlabel(f"How sure {name} is", color=theme.ink, fontsize=11)
-        ax.legend(loc="upper left", frameon=False, labelcolor=theme.ink, fontsize=10)
-    axes[0].set_ylabel("How often people preferred the answer", color=theme.ink, fontsize=11)
-    fig.supxlabel(
-        "The closer to the dashed line, the more honest the confidence",
-        color=theme.muted,
-        fontsize=10,
-    )
+        size = 8 if marker == "o" else 7
+        ax.plot(
+            *_by_score(raw, passed),
+            color=color,
+            marker=marker,
+            markersize=size,
+            linewidth=1.6,
+            linestyle=(0, (1.5, 1.5)),
+            markerfacecolor=theme.surface,
+            markeredgewidth=1.6,
+            label=f"{name}, raw",
+            zorder=3,
+        )
+        ax.plot(
+            *_by_group(fixed, passed),
+            color=color,
+            marker=marker,
+            markersize=size,
+            linewidth=2.2,
+            markeredgecolor=theme.surface,
+            markeredgewidth=1.2,
+            label=f"{name}, calibrated",
+            zorder=4,
+        )
+    ax.set(xlim=(-0.03, 1.03), ylim=(-0.03, 1.03), aspect="equal")
+    ticks = np.linspace(0, 1, 6)
+    ax.set_xticks(ticks, [f"{t:.0%}" for t in ticks])
+    ax.set_yticks(ticks, [f"{t:.0%}" for t in ticks])
+    ax.grid(color=theme.grid, linewidth=0.8)
+    ax.set_xlabel("How sure the judge is", color=theme.muted)
+    ax.set_ylabel("How often people preferred the answer", color=theme.muted)
+    ax.legend(loc="upper left", frameon=False, labelcolor=theme.ink, fontsize=10)
     _save(fig, "calibration", theme)
 
 
@@ -264,46 +268,43 @@ def plot_topics(
 def plot_confusion(
     reports: dict[str, EvaluationReport], samples: dict[str, PairwiseSample], theme: Theme
 ) -> None:
-    fig, axes = plt.subplots(
-        1, len(reports), figsize=(9.6, 4.8), layout="constrained", facecolor=theme.surface
-    )
-    fig.suptitle(
+    """One matrix. Each cell is split: the first judge on the left, the second on the right."""
+    fig, ax = _panel(
+        theme,
+        (7.4, 5.4),
         "When a judge is wrong, a tie is usually involved",
-        x=0.01,
-        ha="left",
-        color=theme.ink,
-        fontsize=13,
-        fontweight="bold",
+        "For each judge, a row adds up to 100% of the pairs with that human result",
     )
-    ticks = [0.5, 1.5, 2.5]
     ramps = (theme.ramp, theme.second_ramp)
-    for ax, (name, report), colors in zip(axes, reports.items(), ramps, strict=True):
+    for side, ((name, report), colors) in enumerate(zip(reports.items(), ramps, strict=True)):
         ramp = LinearSegmentedColormap.from_list(name, colors)
         counts = np.zeros((3, 3))
         for row in report.pairwise_results:
             truth = samples[row.sample_id].human_preference
             counts[LABELS.index(truth), LABELS.index(row.final_preference)] += 1
         share = counts / counts.sum(axis=1, keepdims=True)
-        ax.set_facecolor(theme.surface)
-        ax.spines[:].set_visible(False)
-        ax.pcolormesh(share, cmap=ramp, vmin=0, vmax=1, edgecolors=theme.surface, linewidth=3)
         for i in range(3):
             for j in range(3):
-                dark_cell = theme is DARK or share[i, j] > 0.6
-                ink = "#ffffff" if dark_cell else theme.ink
-                ax.text(j + 0.5, i + 0.5, f"{share[i, j]:.0%}", ha="center", color=ink, fontsize=15)
+                left = j + 0.03 + side * 0.47
+                ax.add_patch(
+                    Rectangle((left, i + 0.04), 0.465, 0.92, color=ramp(share[i, j]), linewidth=0)
+                )
+                ink = "#ffffff" if theme is DARK or share[i, j] > 0.6 else theme.ink
+                x = left + 0.2325
+                ax.text(x, i + 0.5, f"{share[i, j]:.0%}", ha="center", color=ink, fontsize=14)
                 pairs = f"{int(counts[i, j])} pairs"
-                ax.text(j + 0.5, i + 0.74, pairs, ha="center", color=ink, fontsize=9)
-        ax.invert_yaxis()
-        ax.set_xticks(ticks, ["A", "B", "Tie"])
-        ax.set_yticks(ticks, ["A", "B", "Tie"])
-        ax.tick_params(length=0, labelcolor=theme.ink)
-        ax.set_xlabel(f"{name} chose", color=theme.ink, fontsize=11)
-    axes[0].set_ylabel("People chose", color=theme.ink, fontsize=11)
-    fig.supxlabel(
-        "Each row adds up to 100% of the pairs with that human result",
-        color=theme.muted,
-        fontsize=10,
+                ax.text(x, i + 0.7, pairs, ha="center", color=ink, fontsize=8)
+        key = theme.judge if side == 0 else theme.second
+        ax.scatter([], [], s=80, marker="s", color=key, label=name)
+    ax.set(xlim=(0, 3), ylim=(3, 0))
+    ticks = [0.5, 1.5, 2.5]
+    ax.set_xticks(ticks, ["A", "B", "Tie"])
+    ax.set_yticks(ticks, ["A", "B", "Tie"])
+    ax.tick_params(labelcolor=theme.ink)
+    ax.set_xlabel("The judge chose", color=theme.muted)
+    ax.set_ylabel("People chose", color=theme.muted)
+    fig.legend(
+        loc="outside lower center", ncols=2, frameon=False, labelcolor=theme.ink, fontsize=10
     )
     _save(fig, "confusion", theme)
 

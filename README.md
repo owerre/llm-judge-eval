@@ -118,7 +118,7 @@ The judges used different prompts: GPT-4 had MT-Bench's own, and Haiku had [the 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/plots/confusion-dark.svg">
-  <img src="docs/plots/confusion-light.svg" alt="What people chose against what GPT-4 and Haiku 5.5 chose. Most disagreements involve a tie, not opposite winners. Haiku calls fewer ties." width="820">
+  <img src="docs/plots/confusion-light.svg" alt="What people chose against what GPT-4 and Haiku 5.5 chose. Most disagreements involve a tie, not opposite winners. Haiku calls fewer ties." width="680">
 </picture>
 
 When a judge and people disagree, one of them called it a tie in 79% of cases for GPT-4 and 78% for Haiku. They picked opposite winners on only 7% and 8% of all pairs.
@@ -138,7 +138,7 @@ Think of a weather app that says "50% chance of rain", but on those days it rain
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/plots/calibration-dark.svg">
-  <img src="docs/plots/calibration-light.svg" alt="Two reliability plots. Raw GPT-4 scores bend away from the diagonal, raw Haiku 5.5 scores bend less, and calibrated scores follow it for both." width="820">
+  <img src="docs/plots/calibration-light.svg" alt="Reliability plot for both judges. Raw GPT-4 scores bend away from the diagonal, raw Haiku 5.5 scores bend less, and calibrated scores follow it for both." width="620">
 </picture>
 
 GPT-4 was too harsh on middling answers and too sure about the best ones. Haiku was a little too harsh on good answers. This matters when a team accepts every answer above a set score. "Preferred" means the answer won at least half of its human comparisons.
