@@ -31,6 +31,9 @@ def _reference_section(report: EvaluationReport) -> list[str]:
         f"| Two people agree with each other (n={r.n_multi_vote_pairs} pairs with 2+ votes) | "
         f"{_fmt_opt(r.voter_voter_agreement)} |",
         f"| The judge agrees with one person, same pairs | {_fmt_opt(r.judge_voter_agreement)} |",
+        f"| Two people agree, ties left out | {_fmt_opt(r.voter_voter_agreement_without_ties)} |",
+        f"| The judge agrees with one person, ties left out | "
+        f"{_fmt_opt(r.judge_voter_agreement_without_ties)} |",
         f"| Pairs where every voter agreed | {_fmt_opt(r.unanimous_rate)} |",
         f"| Always pick the longer answer: accuracy (judge: {m.accuracy:.4f}) | "
         f"{r.longer_answer_accuracy:.4f} |",

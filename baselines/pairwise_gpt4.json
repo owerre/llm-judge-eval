@@ -1,6 +1,6 @@
 {
   "report_version": "1.0",
-  "generated_at": "2026-12-29T05:30:42.503364+00:00",
+  "generated_at": "2026-12-29T06:39:15.944327+00:00",
   "run_name": "pairwise-gpt4",
   "mode": "pairwise",
   "provider_name": "recorded",
@@ -58,6 +58,8 @@
     "unanimous_rate": 0.5983,
     "voter_voter_agreement": 0.6717,
     "judge_voter_agreement": 0.6695,
+    "voter_voter_agreement_without_ties": 0.8271,
+    "judge_voter_agreement_without_ties": 0.8563,
     "longer_answer_accuracy": 0.4785,
     "longer_answer_kappa": 0.2004
   },

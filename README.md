@@ -79,6 +79,8 @@ On average, yes. It agrees with a person as often as another person does.
 | Two people with each other | 67.2% |
 | GPT-4 with one person | 67.0% |
 
+**Why not over 80%, as in the MT-Bench paper?** Here a tie counts as an answer. Over all votes with ties left out, GPT-4 agrees with a person 86% of the time and two people agree 83% of the time.
+
 Compared with the most common vote on all 1,814 pairs:
 
 | Judge | Accuracy | Cohen's kappa |
@@ -230,6 +232,16 @@ llm-judge-eval/
 ```
 
 To add a calibration method, subclass `ScoreCalibrator`. To add a model API, implement `JudgeProvider`.
+
+## Related work
+
+| Paper | How it relates |
+| :--- | :--- |
+| [Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena](https://arxiv.org/abs/2306.05685) (2023) | The source of the data. Studies agreement with people, and order and length bias |
+| [Large Language Models are not Fair Evaluators](https://arxiv.org/abs/2305.17926) (2023) | Shows that swapping two answers can change the verdict |
+| [Calibrating LLM-Based Evaluator](https://arxiv.org/abs/2309.13308) (2023) | Calibrates in another sense: brings the judge's scores closer to human preferences |
+| [Overconfidence in LLM-as-a-Judge](https://arxiv.org/abs/2508.06225) (2025) | Measures judges that are surer than they should be |
+| [Judging with Confidence](https://arxiv.org/abs/2510.00263) (2025) | Trains judges to predict how people's preferences are split |
 
 ## Limitations
 

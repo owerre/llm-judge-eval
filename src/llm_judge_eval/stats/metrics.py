@@ -261,6 +261,16 @@ def compute_reference_points(
         judge_voter.append(s.votes.get(j.final_preference, 0) / n)
         unanimous.append(max(s.votes.values()) == n)
 
+    # Published agreement rates often leave ties out, which makes them much higher.
+    same_votes = vote_pairs = matched = decisive = 0
+    for s, j in zip(samples, judgments, strict=True):
+        a, b = s.votes.get("A", 0), s.votes.get("B", 0)
+        same_votes += a * (a - 1) // 2 + b * (b - 1) // 2
+        vote_pairs += (a + b) * (a + b - 1) // 2
+        if j.final_preference != "tie":
+            matched += s.votes.get(j.final_preference, 0)
+            decisive += a + b
+
     def _mean(values: Sequence[float]) -> float | None:
         return round(float(np.mean(values)), 4) if values else None
 
@@ -269,6 +279,10 @@ def compute_reference_points(
         unanimous_rate=_mean(unanimous),
         voter_voter_agreement=_mean(voter_voter),
         judge_voter_agreement=_mean(judge_voter),
+        voter_voter_agreement_without_ties=(
+            round(same_votes / vote_pairs, 4) if vote_pairs else None
+        ),
+        judge_voter_agreement_without_ties=round(matched / decisive, 4) if decisive else None,
         longer_answer_accuracy=round(float(accuracy_score(truth, longer)), 4),
         longer_answer_kappa=round(safe_kappa(truth, longer), 4),
     )

@@ -243,6 +243,12 @@ class ReferencePoints(BaseModel):
     judge_voter_agreement: float | None = Field(
         default=None, description="Chance that the judge agrees with one voter on the same pairs"
     )
+    voter_voter_agreement_without_ties: float | None = Field(
+        default=None, description="Share of voter pairs that agree when nobody chose a tie"
+    )
+    judge_voter_agreement_without_ties: float | None = Field(
+        default=None, description="Share of votes the judge matches when neither chose a tie"
+    )
     longer_answer_accuracy: float
     longer_answer_kappa: float
 

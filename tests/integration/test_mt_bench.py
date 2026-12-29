@@ -88,6 +88,9 @@ def test_judge_matches_people_about_as_often_as_people_match_each_other(
         reference.voter_voter_agreement, abs=0.02
     )
     assert pairwise.metrics.cohens_kappa > reference.longer_answer_kappa + 0.25
+    # The MT-Bench paper leaves ties out and reports more than 80% for both.
+    assert reference.judge_voter_agreement_without_ties == pytest.approx(0.86, abs=0.01)
+    assert reference.voter_voter_agreement_without_ties == pytest.approx(0.83, abs=0.01)
     # Recorded verdicts say whether the order mattered, not which slot was picked.
     assert pairwise.bias.position_flip_rate == pytest.approx(0.16, abs=0.01)
     assert pairwise.bias.position_first_slot_rate is None
