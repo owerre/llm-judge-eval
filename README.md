@@ -25,6 +25,8 @@ Now every release depends on the judge, and the judge can be wrong too:
 
 **This project answers two questions:** how far can you trust the judge, and did this change really make it worse?
 
+**What it does not do:** it does not find the correct answer or change the judge's choices. People's votes are the reference, so "right" here means "what most voters preferred".
+
 ## How it works
 
 The dataset, rubric, config, and baseline all live in Git, so every change to them is reviewed.
