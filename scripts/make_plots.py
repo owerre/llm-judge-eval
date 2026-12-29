@@ -14,7 +14,6 @@ import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.axes import Axes
-from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
 
@@ -43,8 +42,7 @@ class Theme:
     judge: str
     second: str
     other: str
-    ramp: tuple[str, str]
-    second_ramp: tuple[str, str]
+    cell: str
 
 
 LIGHT = Theme(
@@ -56,8 +54,7 @@ LIGHT = Theme(
     judge="#6d4fd8",
     second="#c77700",
     other="#7a7a7a",
-    ramp=("#f2effc", "#5b3cc4"),
-    second_ramp=("#fcf3e4", "#a86200"),
+    cell="#f4f4f4",
 )
 DARK = Theme(
     name="dark",
@@ -68,8 +65,7 @@ DARK = Theme(
     judge="#8f78f0",
     second="#d08a1c",
     other="#9a9a9a",
-    ramp=("#1e1a35", "#7458dc"),
-    second_ramp=("#2b2010", "#a96c10"),
+    cell="#1a1f27",
 )
 
 
@@ -268,16 +264,19 @@ def plot_topics(
 def plot_confusion(
     reports: dict[str, EvaluationReport], samples: dict[str, PairwiseSample], theme: Theme
 ) -> None:
-    """One matrix. Each cell is split: the first judge on the left, the second on the right."""
+    """One matrix with a bar per judge in each cell. One flat color per judge; height is size."""
     fig, ax = _panel(
         theme,
-        (7.4, 5.4),
+        (7.4, 6.0),
         "When a judge is wrong, a tie is usually involved",
         "For each judge, a row adds up to 100% of the pairs with that human result",
     )
-    ramps = (theme.ramp, theme.second_ramp)
-    for side, ((name, report), colors) in enumerate(zip(reports.items(), ramps, strict=True)):
-        ramp = LinearSegmentedColormap.from_list(name, colors)
+    for i in range(3):
+        for j in range(3):
+            ax.add_patch(Rectangle((j + 0.03, i + 0.04), 0.94, 0.92, color=theme.cell, linewidth=0))
+    for side, ((name, report), color) in enumerate(
+        zip(reports.items(), (theme.judge, theme.second), strict=True)
+    ):
         counts = np.zeros((3, 3))
         for row in report.pairwise_results:
             truth = samples[row.sample_id].human_preference
@@ -285,17 +284,21 @@ def plot_confusion(
         share = counts / counts.sum(axis=1, keepdims=True)
         for i in range(3):
             for j in range(3):
-                left = j + 0.03 + side * 0.47
+                height = 0.66 * share[i, j]
+                left, bottom = j + 0.13 + side * 0.39, i + 0.96
                 ax.add_patch(
-                    Rectangle((left, i + 0.04), 0.465, 0.92, color=ramp(share[i, j]), linewidth=0)
+                    Rectangle((left, bottom - height), 0.35, height, color=color, linewidth=0)
                 )
-                ink = "#ffffff" if theme is DARK or share[i, j] > 0.6 else theme.ink
-                x = left + 0.2325
-                ax.text(x, i + 0.5, f"{share[i, j]:.0%}", ha="center", color=ink, fontsize=14)
-                pairs = f"{int(counts[i, j])} pairs"
-                ax.text(x, i + 0.7, pairs, ha="center", color=ink, fontsize=8)
-        key = theme.judge if side == 0 else theme.second
-        ax.scatter([], [], s=80, marker="s", color=key, label=name)
+                ax.annotate(
+                    f"{share[i, j]:.0%}",
+                    (left + 0.175, bottom - height),
+                    xytext=(0, 5),
+                    textcoords="offset points",
+                    ha="center",
+                    color=theme.ink,
+                    fontsize=13,
+                )
+        ax.scatter([], [], s=80, marker="s", color=color, label=name)
     ax.set(xlim=(0, 3), ylim=(3, 0))
     ticks = [0.5, 1.5, 2.5]
     ax.set_xticks(ticks, ["A", "B", "Tie"])
