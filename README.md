@@ -7,7 +7,7 @@
 
 Check an LLM judge against human votes, correct its confidence, and block pull requests that make it worse.
 
-Tested on 1,814 pairs of chat answers that real people voted on, with GPT-4 as the judge. **GPT-4 agreed with a person 67% of the time. Two people agreed with each other just as often.**
+Tested on 1,814 pairs of chat answers that real people voted on, with GPT-4 as the judge. **GPT-4 agreed with a person 67% of the time. Two people agreed with each other just as often.** Claude Haiku 5.5, a small model, came close for $1.42.
 
 ## The problem
 
@@ -37,7 +37,7 @@ flowchart TB
     rubric["Rubric<br/>prompt and criteria"] --> judge
     config["Config<br/>model and limits"] --> judge
     judge["Judge<br/>scores one answer or compares two"]
-    judge <-->|"prompt, JSON reply"| provider["Provider<br/>recorded GPT-4 or a live API"]
+    judge <-->|"prompt, JSON reply"| provider["Provider<br/>recorded verdicts or a live API"]
     judge --> calibration["Calibration<br/>corrects pass probabilities"]
     judge --> bias["Audit<br/>order, length, topic, human ceiling"]
     calibration --> report["Report<br/>JSON and Markdown"]
@@ -108,6 +108,29 @@ Compared with the most common vote on all 1,814 pairs:
 </picture>
 
 When GPT-4 and people disagree, one of them called it a tie in 79% of cases. They picked opposite winners on only 7% of all pairs.
+
+### Can a small, cheap model do the job?
+
+Nearly. Claude Haiku 5.5 judged the same 1,814 pairs for **$1.42**, each in both orders.
+
+| All 1,814 pairs | GPT-4 | Haiku 5.5 |
+| :--- | ---: | ---: |
+| Accuracy | **67.2%** (64.1 to 70.0) | 65.6% (62.6 to 68.5) |
+| Cohen's kappa | **0.505** (0.462 to 0.545) | 0.477 (0.437 to 0.514) |
+| Agreement with one person (961 pairs) | 67.0% | **67.5%** |
+| Verdict changes when the answers swap | 16.0% | **9.7%** |
+| Lean toward the longer answer (partial correlation) | 0.28 | **0.16** |
+| Calls a tie (people: 30%) | **25%** | 13% |
+
+- **Accuracy is too close to call.** The gap is 1.6 points, but the data fits anything from Haiku 4 points worse to 1 point better.
+- **Haiku is steadier.** It changes its verdict with the order less often, and this difference is larger than chance.
+- **Haiku avoids ties.** On pairs where voters disagreed it matches the vote on 37%, and GPT-4 on 47%. Where every voter agreed, both match on about 82%.
+
+The two used different prompts: GPT-4 had MT-Bench's own, and Haiku had [the rubric in this repository](rubrics/pairwise_chat_quality_v1.yaml). So this compares two setups, not only two models. Haiku's verdicts are saved too, so you can check them without a key:
+
+```bash
+.venv/bin/llm-judge-eval evaluate --config configs/pairwise_haiku_recorded.yaml
+```
 
 ### Can its confidence be trusted?
 
@@ -225,7 +248,7 @@ llm-judge-eval/
 │   ├── ci/               # QualityGate and the comparison with the baseline
 │   └── reporting/        # JSON and Markdown reports
 ├── configs/              # Evaluation settings and limits
-├── datasets/mt_bench/    # Human votes and recorded GPT-4 verdicts
+├── datasets/mt_bench/    # Human votes and recorded verdicts
 ├── rubrics/              # Judge prompts and scoring criteria
 ├── baselines/            # Last accepted reports
 ├── scripts/              # Rebuilds the dataset and redraws the plots
@@ -247,13 +270,14 @@ To add a calibration method, subclass `ScoreCalibrator`. To add a model API, imp
 
 ## Limitations
 
-- **The verdicts are from 2023.** They cover an early GPT-4 and models of that time. Newer judges and closer answers may behave differently, so measure your own.
+- **The answers are from 2023.** So are GPT-4's verdicts. Answers from newer models are closer in quality and may be harder to judge, so measure on your own.
+- **Haiku was run once.** A second run would change some verdicts. The questions are also public, so a newer model may have seen them in training.
 - **CI replays saved verdicts.** It catches changes to the data, code, limits, and rubrics. It does not notice when a live model changes; schedule a live run for that.
 - **Ratings of single answers are derived.** People compared answers and did not score them. An answer passes when it won at least half of its comparisons, so a pass means "better than these other models", not "correct".
 - **Which position GPT-4 prefers is unknown.** The source records that the verdict changed with the order, but not which answer won each time. Live runs report it.
 - **Topic results are rough.** Each topic has only ten questions.
 - **P-values for length treat pairs as independent.** Read the size of the correlation, not its p-value.
-- **A full live run is large.** Judging all 1,814 pairs in both orders makes 3,628 calls. Start with the 24 `dev` questions.
+- **A full live run is large.** Judging all 1,814 pairs in both orders makes 3,628 calls. That cost $1.42 with Haiku 5.5, and larger models cost far more. Start with the 24 `dev` questions.
 
 ## Development
 

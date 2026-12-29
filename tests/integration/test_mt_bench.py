@@ -98,6 +98,19 @@ def test_judge_matches_people_about_as_often_as_people_match_each_other(
     assert voters["all agree"] > 0.8 > 0.5 > voters["disagree"]
 
 
+def test_published_haiku_results_reproduce(pairwise: EvaluationReport) -> None:
+    cfg = load_config(REPO_ROOT / "configs/pairwise_haiku_recorded.yaml")
+    haiku = run_evaluation(cfg, base_dir=REPO_ROOT)
+    assert haiku.metrics.n_samples == 1814
+    assert haiku.metrics.accuracy == pytest.approx(0.656, abs=1e-3)
+    assert haiku.metrics.cohens_kappa == pytest.approx(0.477, abs=1e-3)
+    assert haiku.reference is not None
+    assert haiku.reference.judge_voter_agreement == pytest.approx(0.675, abs=1e-3)
+    assert haiku.bias.position_flip_rate == pytest.approx(0.097, abs=1e-3)
+    assert pairwise.bias.position_flip_rate is not None
+    assert haiku.bias.position_flip_rate < pairwise.bias.position_flip_rate
+
+
 def test_calibration_improves_real_ratings(pointwise: EvaluationReport) -> None:
     calibration = pointwise.calibration
     assert calibration is not None

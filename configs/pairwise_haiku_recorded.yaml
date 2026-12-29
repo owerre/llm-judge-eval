@@ -1,0 +1,24 @@
+RUN_NAME: pairwise-haiku-recorded
+MODE: pairwise
+RUBRIC_PATH: rubrics/pairwise_chat_quality_v1.yaml
+DATASET_PATH: datasets/mt_bench/pairwise.jsonl
+CHECK_POSITION_SWAP: false  # the recorded verdicts already include a swap
+MAX_PARSE_ERRORS: 0
+provider:
+  TYPE: recorded
+  MODEL: claude-haiku-5-5
+  VERDICTS_PATH: datasets/mt_bench/verdicts/haiku_pairwise.jsonl
+calibration:
+  METHOD: none
+  N_BOOTSTRAP: 1000
+  CONFIDENCE_LEVEL: 0.95
+  SEED: 42
+gates:
+  MIN_ACCURACY: 0.60
+  MIN_COHENS_KAPPA: 0.45
+  MAX_POSITION_FLIP_RATE: 0.20
+  MAX_PARSE_ERROR_RATE: 0.00
+  MAX_ACCURACY_REGRESSION: 0.02
+  MAX_KAPPA_REGRESSION: 0.03
+  SIGNIFICANCE_ALPHA: 0.05
+  REQUIRE_SIGNIFICANT_REGRESSION: true

@@ -127,6 +127,26 @@ def call_with_retries[T](
 _JSON_FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
 
 
+_CLOSING_RATIONALE_RE = re.compile(r'(.*?"rationale"\s*:\s*")(.*)("\s*\})', re.DOTALL)
+_BARE_QUOTE_RE = re.compile(r'(?<!\\)"')
+
+
+def _loads_with_quoted_rationale(text: str) -> Any:
+    """Load JSON, allowing unescaped quotes inside a closing rationale.
+
+    Models often quote the answers there. Only that text is repaired: the verdict before it must
+    be valid as it is, and anything after it becomes part of the rationale.
+    """
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        match = _CLOSING_RATIONALE_RE.fullmatch(text)
+        if match is None:
+            raise
+        start, rationale, end = match.groups()
+        return json.loads(start + _BARE_QUOTE_RE.sub(r"\"", rationale) + end)
+
+
 def parse_judge_json(raw_text: str) -> dict[str, Any]:
     """Extract and parse a JSON object from a judge completion."""
     text = raw_text.strip()
@@ -139,7 +159,7 @@ def parse_judge_json(raw_text: str) -> dict[str, Any]:
         if start != -1 and end > start:
             text = text[start : end + 1]
     try:
-        parsed = json.loads(text)
+        parsed = _loads_with_quoted_rationale(text)
     except json.JSONDecodeError as exc:
         raise MalformedJudgeOutputError(f"Invalid JSON from judge: {exc}") from exc
     if not isinstance(parsed, dict):

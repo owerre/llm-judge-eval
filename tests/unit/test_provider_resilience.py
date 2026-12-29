@@ -34,6 +34,23 @@ def test_parse_judge_json_handles_fenced_and_raw() -> None:
 
 
 @pytest.mark.unit
+def test_unescaped_quotes_are_repaired_in_the_rationale_only() -> None:
+    reply = (
+        '{"winner": "B", "confidence": 0.72, '
+        '"rationale": "Gives the "I" statement, and \\"why\\"."}'
+    )
+    parsed = parse_judge_json(reply)
+    assert (parsed["winner"], parsed["confidence"]) == ("B", 0.72)
+    assert parsed["rationale"] == 'Gives the "I" statement, and "why".'
+
+    with pytest.raises(MalformedJudgeOutputError):
+        parse_judge_json('{"winner": "B" or "A", "rationale": "Hard to say"}')
+    # A verdict given after the rationale is not trusted.
+    late = parse_judge_json('{"rationale": "The "first" one", "winner": "A"}')
+    assert "winner" not in late
+
+
+@pytest.mark.unit
 def test_call_with_retries_recovers_from_transient_rate_limit() -> None:
     attempts = {"n": 0}
 
