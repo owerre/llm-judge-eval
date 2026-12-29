@@ -10,9 +10,10 @@ from rich.console import Console
 from rich.table import Table
 
 from llm_judge_eval.ci import QualityGate
-from llm_judge_eval.config import load_config
+from llm_judge_eval.config import EvalConfig, load_config
 from llm_judge_eval.logging_utils import configure_logging
 from llm_judge_eval.pipeline import run_evaluation
+from llm_judge_eval.progress import UnfinishedRunError
 from llm_judge_eval.reporting import load_report, write_artifacts
 from llm_judge_eval.rubrics import load_rubric
 from llm_judge_eval.schemas import EvaluationReport, GateDecision
@@ -57,11 +58,25 @@ def _print_summary(report: EvaluationReport, gate: GateDecision | None = None) -
         console.print(f"\n[{style}]{gate.summary}[/{style}]")
 
 
+def _run(cfg: EvalConfig, output_dir: Path, resume: bool) -> EvaluationReport:
+    """Run the evaluation. Live judges cost money, so only their progress is saved."""
+    live = cfg.provider.type == "openai_compat"
+    progress = output_dir / "progress.jsonl" if live else None
+    try:
+        return run_evaluation(cfg, progress_path=progress, resume=resume)
+    except UnfinishedRunError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=2) from exc
+
+
 @app.command()
 def evaluate(
     config: Path = typer.Option(..., "--config", "-c", help="Path to YAML evaluation config."),
     output_dir: Path = typer.Option(
         Path("artifacts/eval"), "--output-dir", "-o", help="Directory for JSON/Markdown reports."
+    ),
+    resume: bool = typer.Option(
+        False, "--resume", help="Continue an interrupted run without judging samples twice."
     ),
     json_logs: bool = typer.Option(False, "--json-logs", help="Emit structured JSON logs."),
 ) -> None:
@@ -69,7 +84,7 @@ def evaluate(
     load_dotenv(find_dotenv(usecwd=True))
     cfg = load_config(config)
     configure_logging(level=cfg.log_level, json_format=json_logs or cfg.log_json)
-    report = run_evaluation(cfg)
+    report = _run(cfg, output_dir, resume)
     paths = write_artifacts(output_dir, report)
     _print_summary(report)
     console.print(f"Artifacts written: {paths['report_json']} | {paths['report_md']}")
@@ -84,13 +99,16 @@ def ci_gate(
     output_dir: Path = typer.Option(
         Path("artifacts/ci"), "--output-dir", "-o", help="Directory for CI artifacts."
     ),
+    resume: bool = typer.Option(
+        False, "--resume", help="Continue an interrupted run without judging samples twice."
+    ),
     json_logs: bool = typer.Option(False, "--json-logs", help="Emit structured JSON logs."),
 ) -> None:
     """Run evaluation and enforce quality & regression gates (exits non-zero on failure)."""
     load_dotenv(find_dotenv(usecwd=True))
     cfg = load_config(config)
     configure_logging(level=cfg.log_level, json_format=json_logs or cfg.log_json)
-    candidate = run_evaluation(cfg)
+    candidate = _run(cfg, output_dir, resume)
     baseline_report = load_report(baseline) if baseline is not None else None
     decision = QualityGate(cfg.gates).evaluate(candidate, baseline_report)
     paths = write_artifacts(output_dir, candidate, gate=decision)

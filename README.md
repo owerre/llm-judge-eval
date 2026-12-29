@@ -140,6 +140,8 @@ cp artifacts/my-eval/report.json baselines/my_baseline.json
 .venv/bin/llm-judge-eval ci-gate --config configs/my_eval.yaml --baseline baselines/my_baseline.json
 ```
 
+Live runs judge several samples at once (`MAX_CONCURRENCY`) and stay under `RATE_LIMIT_RPS`. Finished judgments are saved as they arrive, so if a run is interrupted, repeat the command with `--resume` and only the missing samples are sent.
+
 `ci-gate` exits with code 1 when a check fails. `compare` runs the same checks on two saved reports, and `inspect-rubric` validates a rubric file.
 
 ## Methods
@@ -178,6 +180,7 @@ llm-judge-eval/
 │   ├── schemas.py        # Data models for samples, judgments, and reports
 │   ├── datasets.py       # JSONL loading
 │   ├── rubrics.py        # Rubric loading and prompt rendering
+│   ├── progress.py       # Saves judgments so interrupted runs can resume
 │   ├── providers/        # Recorded verdicts, OpenAI-compatible API, offline test judge
 │   ├── judge/            # PointwiseJudge, PairwiseJudge, reply parsing
 │   ├── stats/            # Metrics, human ceiling, calibration, bias, significance
@@ -201,7 +204,7 @@ To add a calibration method, subclass `ScoreCalibrator`. To add a model API, imp
 - **Which position GPT-4 prefers is unknown.** The source records that the verdict changed with the order, but not which answer won each time. Live runs report it.
 - **Topic results are rough.** Each topic has only ten questions.
 - **P-values for length treat pairs as independent.** Read the size of the correlation, not its p-value.
-- **Requests run one at a time.** A live run on all 1,814 pairs makes 3,628 calls and will be slow.
+- **A full live run is large.** Judging all 1,814 pairs in both orders makes 3,628 calls. Start with the 24 `dev` questions.
 
 ## Development
 

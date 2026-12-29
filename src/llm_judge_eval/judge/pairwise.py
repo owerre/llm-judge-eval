@@ -44,9 +44,14 @@ class PairwiseJudge(Judge[PairwiseSample, PairwiseJudgment]):
         check_position_swap: bool = True,
         max_retries: int = 2,
         max_parse_errors: int = 5,
+        max_concurrency: int = 1,
     ) -> None:
         super().__init__(
-            provider, rubric, max_retries=max_retries, max_parse_errors=max_parse_errors
+            provider,
+            rubric,
+            max_retries=max_retries,
+            max_parse_errors=max_parse_errors,
+            max_concurrency=max_concurrency,
         )
         self._check_position_swap = check_position_swap
 

@@ -42,9 +42,14 @@ class PointwiseJudge(Judge[PointwiseSample, PointwiseJudgment]):
         consistency_trials: int = 1,
         max_retries: int = 2,
         max_parse_errors: int = 5,
+        max_concurrency: int = 1,
     ) -> None:
         super().__init__(
-            provider, rubric, max_retries=max_retries, max_parse_errors=max_parse_errors
+            provider,
+            rubric,
+            max_retries=max_retries,
+            max_parse_errors=max_parse_errors,
+            max_concurrency=max_concurrency,
         )
         self._trials = consistency_trials
 

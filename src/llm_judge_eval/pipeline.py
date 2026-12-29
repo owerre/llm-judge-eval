@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
@@ -16,6 +17,7 @@ from llm_judge_eval.config import EvalConfig
 from llm_judge_eval.datasets import load_pairwise_dataset, load_pointwise_dataset
 from llm_judge_eval.judge import Judge, PairwiseJudge, PointwiseJudge
 from llm_judge_eval.logging_utils import log_event
+from llm_judge_eval.progress import ProgressFile
 from llm_judge_eval.providers import JudgeProvider, ProviderError, build_provider
 from llm_judge_eval.rubrics import load_rubric
 from llm_judge_eval.schemas import (
@@ -73,8 +75,11 @@ class EvaluationPipeline[
         self._rubric = load_rubric(root / config.rubric_path)
         self._dataset_path = root / config.dataset_path
 
-    def run(self) -> EvaluationReport:
-        """Judge the dataset and return the full report."""
+    def run(self, progress_path: Path | None = None, *, resume: bool = False) -> EvaluationReport:
+        """Judge the dataset and return the full report.
+
+        With `progress_path`, finished judgments are saved there until the report is complete.
+        """
         config, rubric = self._config, self._rubric
         log_event(
             logger,
@@ -88,7 +93,17 @@ class EvaluationPipeline[
             model=self._provider.model,
         )
         samples = self._load_samples()
-        judgments, usage = self._build_judge().evaluate(samples)
+        judge = self._build_judge()
+        progress: ProgressFile[SampleT, JudgmentT] | None = None
+        if progress_path is not None:
+            progress = ProgressFile(
+                progress_path, self._judgment_type(), settings=self._judge_settings(), resume=resume
+            )
+        try:
+            judgments, usage = judge.evaluate(samples, progress)
+        finally:
+            if progress is not None:
+                progress.close()
 
         # Samples the judge could not answer are left out of the metrics and the calibration fit.
         # They are limited by max_parse_error_rate and count as wrong in the regression test.
@@ -97,7 +112,7 @@ class EvaluationPipeline[
             raise ProviderError("The judge gave no usable answer for any sample")
         analysis = self._analyze([s for s, _ in scored], [j for _, j in scored])
 
-        return EvaluationReport(
+        report = EvaluationReport(
             run_name=config.run_name,
             mode=self.mode,
             provider_name=self._provider.name,
@@ -120,6 +135,22 @@ class EvaluationPipeline[
             pairwise_results=[j for j in judgments if isinstance(j, PairwiseJudgment)],
             metadata=self._metadata(),
         )
+        if progress is not None:
+            progress.finish()
+        return report
+
+    def _judge_settings(self) -> str:
+        """Everything besides the sample that can change a judgment."""
+        provider = self._config.provider.model_dump(
+            exclude={"api_key_env", "timeout_seconds", "max_retries", "rate_limit_rps"}
+            | {"max_concurrency"}
+        )
+        return json.dumps(
+            [self.mode, provider, self._metadata(), _fingerprint([self._rubric])], sort_keys=True
+        )
+
+    @abstractmethod
+    def _judgment_type(self) -> type[JudgmentT]: ...
 
     @abstractmethod
     def _load_samples(self) -> list[SampleT]: ...
@@ -139,6 +170,9 @@ class PointwisePipeline(EvaluationPipeline[PointwiseSample, PointwiseJudgment]):
 
     mode: ClassVar[EvalMode] = "pointwise"
 
+    def _judgment_type(self) -> type[PointwiseJudgment]:
+        return PointwiseJudgment
+
     def _load_samples(self) -> list[PointwiseSample]:
         return load_pointwise_dataset(self._dataset_path, self._config.split)
 
@@ -149,6 +183,7 @@ class PointwisePipeline(EvaluationPipeline[PointwiseSample, PointwiseJudgment]):
             consistency_trials=self._config.consistency_trials,
             max_retries=self._config.provider.max_retries,
             max_parse_errors=self._config.max_parse_errors,
+            max_concurrency=self._config.provider.max_concurrency,
         )
 
     def _analyze(
@@ -206,6 +241,9 @@ class PairwisePipeline(EvaluationPipeline[PairwiseSample, PairwiseJudgment]):
 
     mode: ClassVar[EvalMode] = "pairwise"
 
+    def _judgment_type(self) -> type[PairwiseJudgment]:
+        return PairwiseJudgment
+
     def _load_samples(self) -> list[PairwiseSample]:
         return load_pairwise_dataset(self._dataset_path, self._config.split)
 
@@ -216,6 +254,7 @@ class PairwisePipeline(EvaluationPipeline[PairwiseSample, PairwiseJudgment]):
             check_position_swap=self._config.check_position_swap,
             max_retries=self._config.provider.max_retries,
             max_parse_errors=self._config.max_parse_errors,
+            max_concurrency=self._config.provider.max_concurrency,
         )
 
     def _analyze(
@@ -257,9 +296,14 @@ def run_evaluation(
     *,
     provider: JudgeProvider | None = None,
     base_dir: Path | None = None,
+    progress_path: Path | None = None,
+    resume: bool = False,
 ) -> EvaluationReport:
-    """Run the pipeline for `config.mode`. Relative paths are resolved against `base_dir`."""
+    """Run the pipeline for `config.mode`. Relative paths are resolved against `base_dir`.
+
+    `progress_path` saves finished judgments during the run, and `resume` continues from them.
+    """
     pipeline_type = PointwisePipeline if config.mode == "pointwise" else PairwisePipeline
     root = base_dir if base_dir is not None else Path.cwd()
     judge = provider if provider is not None else build_provider(config.provider, root)
-    return pipeline_type(config, judge, root).run()
+    return pipeline_type(config, judge, root).run(progress_path, resume=resume)

@@ -25,6 +25,9 @@ class ProviderConfig(BaseModel):
     timeout_seconds: float = Field(default=30.0, gt=0.0)
     max_retries: int = Field(default=3, ge=0)
     rate_limit_rps: float = Field(default=20.0, gt=0.0)
+    max_concurrency: int = Field(
+        default=1, ge=1, le=64, description="How many samples are judged at the same time"
+    )
     input_cost_per_1k_usd: float = Field(default=0.0025, ge=0.0)
     output_cost_per_1k_usd: float = Field(default=0.01, ge=0.0)
     # Saved verdicts to replay (used only when type == "recorded")
