@@ -110,42 +110,58 @@ def _by_group(
     )
 
 
-def plot_calibration(report: EvaluationReport, theme: Theme) -> None:
-    rows = report.pointwise_results
-    passed = np.array([float(bool(r.human_pass)) for r in rows])
-    raw = np.array([r.normalized_prob for r in rows])
-    fixed = np.array([r.calibrated_prob for r in rows], dtype=float)
-    fig, ax = _panel(
-        theme,
-        (6.4, 5.4),
-        "Calibration makes GPT-4's confidence honest",
-        "The closer to the dashed line, the more honest the confidence",
+def plot_calibration(reports: dict[str, EvaluationReport], theme: Theme) -> None:
+    fig, axes = plt.subplots(
+        1, len(reports), figsize=(9.6, 5.6), layout="constrained", facecolor=theme.surface
     )
-    ax.plot([0, 1], [0, 1], color=theme.muted, linewidth=1.2, linestyle=(0, (4, 4)), zorder=1)
-    for (x, y), color, marker, label in (
-        (_by_score(raw, passed), theme.other, "s", "Raw GPT-4"),
-        (_by_group(fixed, passed), theme.judge, "o", "After calibration"),
-    ):
-        ax.plot(
-            x,
-            y,
-            color=color,
-            marker=marker,
-            markersize=8,
-            linewidth=2,
-            markeredgecolor=theme.surface,
-            markeredgewidth=1.5,
-            label=label,
-            zorder=3,
-        )
-    ax.set(xlim=(-0.03, 1.03), ylim=(-0.03, 1.03), aspect="equal")
+    fig.suptitle(
+        "Calibration makes both judges' confidence honest",
+        x=0.01,
+        ha="left",
+        color=theme.ink,
+        fontsize=13,
+        fontweight="bold",
+    )
     ticks = np.linspace(0, 1, 6)
-    ax.set_xticks(ticks, [f"{t:.0%}" for t in ticks])
-    ax.set_yticks(ticks, [f"{t:.0%}" for t in ticks])
-    ax.grid(color=theme.grid, linewidth=0.8)
-    ax.set_xlabel("How sure the judge is", color=theme.muted)
-    ax.set_ylabel("How often people preferred the answer", color=theme.muted)
-    ax.legend(loc="upper left", frameon=False, labelcolor=theme.ink, fontsize=10)
+    colors = (theme.judge, theme.second)
+    for ax, (name, report), color in zip(axes, reports.items(), colors, strict=True):
+        rows = report.pointwise_results
+        passed = np.array([float(bool(r.human_pass)) for r in rows])
+        raw = np.array([r.normalized_prob for r in rows])
+        fixed = np.array([r.calibrated_prob for r in rows], dtype=float)
+        ax.set_facecolor(theme.surface)
+        ax.spines[:].set_visible(False)
+        ax.tick_params(length=0, colors=theme.muted, labelsize=10)
+        ax.set_axisbelow(True)
+        ax.plot([0, 1], [0, 1], color=theme.muted, linewidth=1.2, linestyle=(0, (4, 4)), zorder=1)
+        for (x, y), line_color, marker, label in (
+            (_by_score(raw, passed), theme.other, "s", f"Raw {name}"),
+            (_by_group(fixed, passed), color, "o", "After calibration"),
+        ):
+            ax.plot(
+                x,
+                y,
+                color=line_color,
+                marker=marker,
+                markersize=8,
+                linewidth=2,
+                markeredgecolor=theme.surface,
+                markeredgewidth=1.5,
+                label=label,
+                zorder=3,
+            )
+        ax.set(xlim=(-0.03, 1.03), ylim=(-0.03, 1.03), aspect="equal")
+        ax.set_xticks(ticks, [f"{t:.0%}" for t in ticks])
+        ax.set_yticks(ticks, [f"{t:.0%}" for t in ticks])
+        ax.grid(color=theme.grid, linewidth=0.8)
+        ax.set_xlabel(f"How sure {name} is", color=theme.ink, fontsize=11)
+        ax.legend(loc="upper left", frameon=False, labelcolor=theme.ink, fontsize=10)
+    axes[0].set_ylabel("How often people preferred the answer", color=theme.ink, fontsize=11)
+    fig.supxlabel(
+        "The closer to the dashed line, the more honest the confidence",
+        color=theme.muted,
+        fontsize=10,
+    )
     _save(fig, "calibration", theme)
 
 
@@ -302,10 +318,13 @@ def main() -> None:
     haiku = run_evaluation(
         load_config(ROOT / "configs/pairwise_haiku_recorded.yaml"), base_dir=ROOT
     )
+    haiku_ratings = run_evaluation(
+        load_config(ROOT / "configs/pointwise_haiku_recorded.yaml"), base_dir=ROOT
+    )
     dataset = load_pairwise_dataset(ROOT / "datasets/mt_bench/pairwise.jsonl")
     samples = {s.sample_id: s for s in dataset}
     for theme in (LIGHT, DARK):
-        plot_calibration(pointwise, theme)
+        plot_calibration({"GPT-4": pointwise, "Haiku 5.5": haiku_ratings}, theme)
         plot_topics(pairwise, haiku, samples, theme)
         plot_confusion({"GPT-4": pairwise, "Haiku 5.5": haiku}, samples, theme)
 

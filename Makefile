@@ -40,6 +40,7 @@ update-baselines: eval-demo
 # Downloads MT-Bench from Hugging Face and rebuilds datasets/mt_bench/.
 data:
 	uv run --locked --with pandas --with pyarrow python scripts/build_mt_bench.py
+	$(VENV)/python scripts/build_haiku_ratings.py
 
 # Redraws docs/plots/ from the committed baselines.
 plots:

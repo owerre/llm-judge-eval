@@ -11,6 +11,7 @@ Six chat models answered 80 questions, each with a follow-up. 65 people compared
 | `verdicts/gpt4_pairwise.jsonl` | 1,814 | GPT-4's verdict on each pair, and whether it changed when the answers swapped places |
 | `verdicts/gpt4_pointwise.jsonl` | 941 | The share of GPT-4's comparisons each answer won |
 | `verdicts/haiku_pairwise.jsonl` | 1,814 | Claude Haiku 5.5's verdict on each pair, in the same form. We ran it in December 2026; it is not part of MT-Bench |
+| `verdicts/haiku_pointwise.jsonl` | 941 | The share of Haiku's comparisons each answer won, on the 1,814 pairs people voted on |
 | `verdicts/longer_answer_pairwise.jsonl` | 1,814 | A rule that uses no model: the longer answer wins |
 
 ## What we changed
@@ -20,7 +21,7 @@ Six chat models answered 80 questions, each with a follow-up. 65 people compared
 - **Questions are split** into `dev` (24) and `eval` (56). All pairs from one question stay in one split.
 - **Single answers get a rating.** People compared answers and did not score them, so `human_score` and `human_pass` are derived. An answer passes when it won at least half of its human comparisons, with a tie counted as half a win. Answers with fewer than three votes are left out.
 
-Voter IDs are not included. Run `make data` to rebuild every file except Haiku's verdicts from the source.
+Voter IDs are not included. Run `make data` to rebuild every file except Haiku's verdicts on pairs from the source.
 
 ## Citation
 

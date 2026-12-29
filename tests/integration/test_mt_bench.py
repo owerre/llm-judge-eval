@@ -118,6 +118,18 @@ def test_calibration_improves_real_ratings(pointwise: EvaluationReport) -> None:
     assert calibration.calibrated_brier < calibration.raw_brier
 
 
+def test_published_haiku_calibration_reproduces(pointwise: EvaluationReport) -> None:
+    cfg = load_config(REPO_ROOT / "configs/pointwise_haiku_recorded.yaml")
+    haiku = run_evaluation(cfg, base_dir=REPO_ROOT).calibration
+    gpt4 = pointwise.calibration
+    assert haiku is not None and gpt4 is not None
+    assert haiku.raw_ece == pytest.approx(0.064, abs=1e-3)
+    assert haiku.calibrated_ece == pytest.approx(0.044, abs=1e-3)
+    assert haiku.raw_brier == pytest.approx(0.133, abs=1e-3)
+    assert haiku.calibrated_brier == pytest.approx(0.130, abs=1e-3)
+    assert haiku.raw_ece < gpt4.raw_ece
+
+
 def test_gate_blocks_the_longer_answer_rule(pairwise: EvaluationReport) -> None:
     cfg = load_config(REPO_ROOT / "configs/pairwise_longer_answer.yaml")
     decision = QualityGate(cfg.gates).evaluate(run_evaluation(cfg, base_dir=REPO_ROOT), pairwise)

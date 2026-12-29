@@ -123,33 +123,35 @@ The judges used different prompts: GPT-4 had MT-Bench's own, and Haiku had [the 
 
 When a judge and people disagree, one of them called it a tie in 79% of cases for GPT-4 and 78% for Haiku. They picked opposite winners on only 7% and 8% of all pairs.
 
-### Can its confidence be trusted?
+### Can their confidence be trusted?
 
-Not as it is. This part covers GPT-4 only, because GPT-4's scores use extra pairs that Haiku has not judged. Calibration makes the judge's confidence honest: when it says 70%, people should prefer the answer about 70% of the time.
+Not GPT-4's as it is. Haiku's is closer. Calibration makes a judge's confidence honest: when it says 70%, people should prefer the answer about 70% of the time.
 
-Think of a weather app that says "50% chance of rain", but on those days it rains 70% of the time. Calibration learns to read its 50% as 70%. GPT-4 needs the same correction. Here its score is the share of comparisons an answer wins:
+Think of a weather app that says "50% chance of rain", but on those days it rains 70% of the time. Calibration learns to read its 50% as 70%. Here a judge's score is the share of comparisons an answer wins:
 
-| GPT-4's score | People preferred the answer | After calibration |
-| :--- | ---: | ---: |
-| about 20% | 12% | 12% |
-| about 50% | 70% | 70% |
-| about 60% | 84% | 83% |
-| about 100% | 88% | 91% |
+| The judge's score | People preferred it: GPT-4 | After calibration | People preferred it: Haiku 5.5 | After calibration |
+| :--- | ---: | ---: | ---: | ---: |
+| about 20% | 12% | 12% | 25% | 22% |
+| about 50% | 70% | 70% | 53% | 53% |
+| about 60% | 84% | 83% | 72% | 72% |
+| about 100% | 88% | 91% | 96% | 96% |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/plots/calibration-dark.svg">
-  <img src="docs/plots/calibration-light.svg" alt="Reliability plot. Raw GPT-4 scores bend away from the diagonal, and calibrated scores follow it." width="620">
+  <img src="docs/plots/calibration-light.svg" alt="Two reliability plots. Raw GPT-4 scores bend away from the diagonal, raw Haiku 5.5 scores bend less, and calibrated scores follow it for both." width="820">
 </picture>
 
-It was too harsh on middling answers and too sure about the best ones. This matters when a team accepts every answer above a set score. "Preferred" means the answer won at least half of its human comparisons.
+GPT-4 was too harsh on middling answers and too sure about the best ones. Haiku was a little too harsh on good answers. This matters when a team accepts every answer above a set score. "Preferred" means the answer won at least half of its human comparisons.
 
-Calibration changes the confidence, not how many answers GPT-4 gets right:
+| 941 answers | Raw GPT-4 | Calibrated | Raw Haiku 5.5 | Calibrated |
+| :--- | ---: | ---: | ---: | ---: |
+| Expected calibration error (lower is better) | 0.102 | **0.025** | 0.064 | **0.044** |
+| Brier score (lower is better) | 0.141 | **0.128** | 0.133 | **0.130** |
+| Accuracy | 82.7% | 82.7% | 81.9% | 79.8% |
 
-| 941 answers | Raw GPT-4 | After calibration |
-| :--- | ---: | ---: |
-| Expected calibration error (lower is better) | 0.102 | **0.025** |
-| Brier score (lower is better) | 0.141 | **0.128** |
-| Accuracy | 82.7% | 82.7% |
+Calibration helps GPT-4 a lot and Haiku only a little. It also costs Haiku 2 points of accuracy, because answers it scored near 50% moved across the pass line.
+
+GPT-4's scores use extra pairs that Haiku has not judged. When both are scored on the same pairs, GPT-4's raw error is 0.089, and Haiku's lead could be chance.
 
 **Expected calibration error** is the average gap between how sure the judge is and how often people preferred the answer. **Brier score** is the average squared gap between its score and what people decided, so confident mistakes cost the most. For both, 0 is perfect. Giving every answer the same average score would get a Brier score of 0.248.
 
