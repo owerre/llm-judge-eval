@@ -1,4 +1,4 @@
-.PHONY: install lint format typecheck test test-cov eval-demo ci-gate blocked-demo update-baselines data check clean
+.PHONY: install lint format typecheck test test-cov eval-demo ci-gate blocked-demo update-baselines data plots check clean
 
 VENV := .venv/bin
 
@@ -40,6 +40,10 @@ update-baselines: eval-demo
 # Downloads MT-Bench from Hugging Face and rebuilds datasets/mt_bench/.
 data:
 	uv run --locked --with pandas --with pyarrow python scripts/build_mt_bench.py
+
+# Redraws docs/plots/ from the committed baselines.
+plots:
+	uv run --locked --with matplotlib python scripts/make_plots.py
 
 check: lint typecheck test
 

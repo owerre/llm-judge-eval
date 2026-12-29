@@ -62,7 +62,7 @@ def expected_calibration_error(
     return float(ece)
 
 
-def _safe_kappa(
+def safe_kappa(
     y_true: Sequence[int] | Sequence[str],
     y_pred: Sequence[int] | Sequence[str],
     *,
@@ -112,8 +112,8 @@ def compute_pointwise_metrics(
     prec = float(precision_score(y_true_bin, y_pred_bin, zero_division=0))
     rec = float(recall_score(y_true_bin, y_pred_bin, zero_division=0))
     f1 = float(f1_score(y_true_bin, y_pred_bin, zero_division=0))
-    kappa = _safe_kappa(y_true_bin, y_pred_bin)
-    w_kappa = _safe_kappa(y_true_ord, y_pred_ord, weights="quadratic")
+    kappa = safe_kappa(y_true_bin, y_pred_bin)
+    w_kappa = safe_kappa(y_true_ord, y_pred_ord, weights="quadratic")
 
     if len(set(y_true_ord)) <= 1 or len(set(raw_scores)) <= 1:
         rho, rho_p = 0.0, 1.0
@@ -141,7 +141,7 @@ def compute_pointwise_metrics(
     kappa_ci = bootstrap_ci(
         yt_arr,
         yp_arr,
-        lambda a, b: _safe_kappa(a.tolist(), b.tolist()),
+        lambda a, b: safe_kappa(a.tolist(), b.tolist()),
         n_bootstrap=n_bootstrap,
         confidence_level=confidence_level,
         seed=seed + 1,
@@ -182,7 +182,7 @@ def compute_pairwise_metrics(
     prec = float(precision_score(y_true, y_pred, average="macro", zero_division=0))
     rec = float(recall_score(y_true, y_pred, average="macro", zero_division=0))
     f1 = float(f1_score(y_true, y_pred, average="macro", zero_division=0))
-    kappa = _safe_kappa(y_true, y_pred)
+    kappa = safe_kappa(y_true, y_pred)
 
     groups = [s.cluster for s in samples]
     label_to_int = {"A": 0, "B": 1, "tie": 2}
@@ -201,7 +201,7 @@ def compute_pairwise_metrics(
     kappa_ci = bootstrap_ci(
         yt_arr,
         yp_arr,
-        lambda a, b: _safe_kappa(a.tolist(), b.tolist()),
+        lambda a, b: safe_kappa(a.tolist(), b.tolist()),
         n_bootstrap=n_bootstrap,
         confidence_level=confidence_level,
         seed=seed + 1,
@@ -236,7 +236,7 @@ def compute_slices(
                 value=value,
                 n_samples=len(pairs),
                 accuracy=round(float(accuracy_score(truths, predictions)), 4),
-                cohens_kappa=round(_safe_kappa(truths, predictions), 4),
+                cohens_kappa=round(safe_kappa(truths, predictions), 4),
             )
         )
     return slices
@@ -270,5 +270,5 @@ def compute_reference_points(
         voter_voter_agreement=_mean(voter_voter),
         judge_voter_agreement=_mean(judge_voter),
         longer_answer_accuracy=round(float(accuracy_score(truth, longer)), 4),
-        longer_answer_kappa=round(_safe_kappa(truth, longer), 4),
+        longer_answer_kappa=round(safe_kappa(truth, longer), 4),
     )

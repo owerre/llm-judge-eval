@@ -95,6 +95,18 @@ Compared with the most common vote on all 1,814 pairs:
 - **When the order matters.** GPT-4 changed its verdict on 16% of pairs when the two answers swapped places. Judging one order only would hide this.
 - **When one answer is longer.** At the same human vote, GPT-4 still leans toward the longer answer (partial correlation 0.28).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/plots/topics-dark.svg">
+  <img src="docs/plots/topics-light.svg" alt="Cohen's kappa by topic with 95% intervals. GPT-4 ranges from 0.40 on coding and writing to 0.55 on STEM. The longer-answer rule is lower on every topic." width="620">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/plots/confusion-dark.svg">
+  <img src="docs/plots/confusion-light.svg" alt="What people chose against what GPT-4 chose. Most disagreements involve a tie, not opposite winners." width="620">
+</picture>
+
+When GPT-4 and people disagree, one of them called it a tie in 79% of cases. They picked opposite winners on only 7% of all pairs.
+
 ### Can its confidence be trusted?
 
 Not as it is. Calibration makes the judge's confidence honest: when it says 70%, people should prefer the answer about 70% of the time.
@@ -107,6 +119,11 @@ Think of a weather app that says "50% chance of rain", but on those days it rain
 | about 50% | 70% | 70% |
 | about 60% | 84% | 83% |
 | about 100% | 88% | 91% |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/plots/calibration-dark.svg">
+  <img src="docs/plots/calibration-light.svg" alt="Reliability plot. Raw GPT-4 scores bend away from the diagonal, and calibrated scores follow it." width="620">
+</picture>
 
 It was too harsh on middling answers and too sure about the best ones. This matters when a team accepts every answer above a set score. "Preferred" means the answer won at least half of its human comparisons.
 
@@ -207,7 +224,8 @@ llm-judge-eval/
 ├── datasets/mt_bench/    # Human votes and recorded GPT-4 verdicts
 ├── rubrics/              # Judge prompts and scoring criteria
 ├── baselines/            # Last accepted reports
-├── scripts/              # Rebuilds the dataset from its public source
+├── scripts/              # Rebuilds the dataset and redraws the plots
+├── docs/plots/           # Plots drawn from the baselines
 └── tests/                # Unit, integration, and end-to-end tests
 ```
 
