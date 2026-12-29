@@ -18,9 +18,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install package
-        run: |
-          uv venv .venv
-          uv pip install --python .venv/bin/python -e .
+        run: uv sync --locked
 
       - name: Run Pointwise CI Regression Gate (Offline Reproducible)
         run: |
@@ -30,10 +28,11 @@ jobs:
             --output-dir artifacts/ci-pointwise \
             --json-logs
 
-      - name: Run Pairwise Position-Bias Audit
+      - name: Run Pairwise Regression Gate and Position-Bias Audit
         run: |
           .venv/bin/llm-judge-eval ci-gate \
             --config configs/pairwise_eval.yaml \
+            --baseline baselines/pairwise_baseline_report.json \
             --output-dir artifacts/ci-pairwise \
             --json-logs
 

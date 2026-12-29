@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
+import math
 import re
+from collections.abc import Callable
 
 import numpy as np
 
@@ -61,8 +63,14 @@ def _parse_preference(raw: object) -> PairwisePreference:
 
 
 def _parse_numeric_score(raw: object, scale_min: int, scale_max: int) -> float:
-    """Parse numeric or fractional judge scores such as 4, '4.5', '4/5', or '4 out of 5'."""
-    if isinstance(raw, (int, float)):
+    """Parse judge scores such as 4, '4.5', '4/5', or '4 out of 5'.
+
+    '4/5' on a 1-5 scale means 4. A different denominator is only unambiguous when the scale
+    starts at zero ('80/100' as a probability); otherwise the reply is rejected and retried.
+    """
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        if not math.isfinite(raw):
+            raise MalformedJudgeOutputError(f"Non-finite score value: {raw!r}")
         return float(np.clip(float(raw), scale_min, scale_max))
     if isinstance(raw, str):
         frac = _FRACTION_RE.match(raw)
@@ -71,12 +79,16 @@ def _parse_numeric_score(raw: object, scale_min: int, scale_max: int) -> float:
             den = float(frac.group(2))
             if den <= 0:
                 raise MalformedJudgeOutputError(f"Invalid score denominator in {raw!r}")
-            scaled = scale_min + (num / den) * (scale_max - scale_min)
-            return float(np.clip(scaled, scale_min, scale_max))
+            if den == scale_max:
+                return float(np.clip(num, scale_min, scale_max))
+            if scale_min == 0:
+                return float(np.clip(num / den * scale_max, scale_min, scale_max))
+            raise MalformedJudgeOutputError(f"Score {raw!r} is not on the {scale_max}-point scale")
         try:
-            return float(np.clip(float(raw.strip()), scale_min, scale_max))
+            value = float(raw.strip())
         except ValueError as exc:
             raise MalformedJudgeOutputError(f"Non-numeric score value: {raw!r}") from exc
+        return _parse_numeric_score(value, scale_min, scale_max)
     raise MalformedJudgeOutputError(f"Unsupported score value type: {raw!r}")
 
 
@@ -96,23 +108,51 @@ class JudgeEngine:
         self._max_retries = max_retries
         self._max_parse_errors = max_parse_errors
 
-    def _call_and_parse(
+    def _call_and_parse[T](
         self,
         system_prompt: str,
         user_prompt: str,
+        parse: Callable[[dict[str, object]], T],
         *,
         metadata: dict[str, object],
-    ) -> tuple[dict[str, object], UsageStats]:
-        def _attempt() -> tuple[dict[str, object], UsageStats]:
-            completion = self._provider.complete(
-                system_prompt,
-                user_prompt,
-                metadata=metadata,
-            )
-            parsed = parse_judge_json(completion.content)
-            return parsed, completion.usage
+        usages: list[UsageStats],
+    ) -> T:
+        """Ask the judge and validate its answer, asking again when the answer is unusable.
+
+        Providers retry their own transport failures, so those are not retried a second time here.
+        Every completion is added to `usages`, including unusable ones: they cost money too.
+        """
+
+        def _attempt() -> T:
+            try:
+                completion = self._provider.complete(system_prompt, user_prompt, metadata=metadata)
+            except MalformedJudgeOutputError:
+                raise
+            except ProviderError as exc:
+                raise ProviderError(str(exc), retryable=False) from exc
+            usages.append(completion.usage)
+            return parse(parse_judge_json(completion.content))
 
         return call_with_retries(_attempt, max_retries=self._max_retries)
+
+    def _parse_pointwise(self, parsed: dict[str, object]) -> tuple[float, float, str]:
+        low, high = self._rubric.scale_min, self._rubric.scale_max
+        if "score" not in parsed:
+            raise MalformedJudgeOutputError("Pointwise JSON missing 'score' field")
+        score = _parse_numeric_score(parsed["score"], low, high)
+        if "pass_probability" in parsed:
+            prob = _parse_numeric_score(parsed["pass_probability"], 0, 1)
+        else:
+            prob = (score - low) / float(high - low)
+        return score, prob, str(parsed.get("rationale", ""))
+
+    @staticmethod
+    def _parse_pairwise(parsed: dict[str, object]) -> tuple[PairwisePreference, float, str]:
+        return (
+            _parse_preference(parsed.get("winner")),
+            _parse_numeric_score(parsed.get("confidence", 0.5), 0, 1),
+            str(parsed.get("rationale", "")),
+        )
 
     def evaluate_pointwise(
         self,
@@ -128,7 +168,6 @@ class JudgeEngine:
         results: list[PointwiseJudgment] = []
         all_usage: list[UsageStats] = []
         parse_errors = 0
-        span = float(self._rubric.scale_max - self._rubric.scale_min)
 
         for sample in samples:
             system_prompt, user_prompt = render_pointwise_prompt(self._rubric, sample)
@@ -140,35 +179,21 @@ class JudgeEngine:
 
             for trial in range(consistency_trials):
                 try:
-                    parsed, usage = self._call_and_parse(
+                    score, prob, trial_rationale = self._call_and_parse(
                         system_prompt,
                         user_prompt,
+                        self._parse_pointwise,
                         metadata={
                             "mode": "pointwise",
                             "sample_id": sample.sample_id,
                             "trial": trial,
                         },
+                        usages=sample_usages,
                     )
-                    if "score" not in parsed:
-                        raise MalformedJudgeOutputError("Pointwise JSON missing 'score' field")
-                    score = _parse_numeric_score(
-                        parsed["score"], self._rubric.scale_min, self._rubric.scale_max
-                    )
-                    if "pass_probability" in parsed:
-                        prob = float(
-                            np.clip(
-                                _parse_numeric_score(parsed["pass_probability"], 0, 1),
-                                0.0,
-                                1.0,
-                            )
-                        )
-                    else:
-                        prob = float(np.clip((score - self._rubric.scale_min) / span, 0.0, 1.0))
                     trial_scores.append(score)
                     trial_probs.append(prob)
-                    sample_usages.append(usage)
                     if trial == 0:
-                        rationale = str(parsed.get("rationale", ""))
+                        rationale = trial_rationale
                 except ProviderError as exc:
                     error_msg = str(exc)
                     log_event(
@@ -199,7 +224,8 @@ class JudgeEngine:
                         predicted_pass=False,
                         human_score=sample.human_score,
                         human_pass=sample.human_pass,
-                        is_correct=(not sample.human_pass),
+                        is_correct=False,
+                        scored=False,
                         rationale="",
                         parse_error=error_msg,
                         trial_scores=[],
@@ -259,17 +285,13 @@ class JudgeEngine:
             sys_ab, usr_ab = render_pairwise_prompt(self._rubric, sample, swap=False)
             sample_usages: list[UsageStats] = []
             try:
-                parsed_ab, usage_ab = self._call_and_parse(
+                pref_ab, conf_ab, rationale = self._call_and_parse(
                     sys_ab,
                     usr_ab,
+                    self._parse_pairwise,
                     metadata={"mode": "pairwise", "sample_id": sample.sample_id, "swap": False},
+                    usages=sample_usages,
                 )
-                pref_ab = _parse_preference(parsed_ab.get("winner"))
-                conf_ab = float(
-                    np.clip(_parse_numeric_score(parsed_ab.get("confidence", 0.5), 0, 1), 0.0, 1.0)
-                )
-                rationale = str(parsed_ab.get("rationale", ""))
-                sample_usages.append(usage_ab)
 
                 pref_ba_mapped: PairwisePreference | None = None
                 position_consistent: bool | None = None
@@ -278,19 +300,14 @@ class JudgeEngine:
 
                 if check_position_swap:
                     sys_ba, usr_ba = render_pairwise_prompt(self._rubric, sample, swap=True)
-                    parsed_ba, usage_ba = self._call_and_parse(
+                    raw_ba, conf_ba, _ = self._call_and_parse(
                         sys_ba,
                         usr_ba,
+                        self._parse_pairwise,
                         metadata={"mode": "pairwise", "sample_id": sample.sample_id, "swap": True},
+                        usages=sample_usages,
                     )
-                    raw_ba = _parse_preference(parsed_ba.get("winner"))
                     pref_ba_mapped = _invert_preference(raw_ba)
-                    conf_ba = float(
-                        np.clip(
-                            _parse_numeric_score(parsed_ba.get("confidence", 0.5), 0, 1), 0.0, 1.0
-                        )
-                    )
-                    sample_usages.append(usage_ba)
 
                     position_consistent = pref_ab == pref_ba_mapped
                     if position_consistent:
@@ -332,7 +349,8 @@ class JudgeEngine:
                         final_preference="tie",
                         confidence=0.5,
                         human_preference=sample.human_preference,
-                        is_correct=(sample.human_preference == "tie"),
+                        is_correct=False,
+                        scored=False,
                         parse_error=str(exc),
                         usage=sample_usage,
                     )

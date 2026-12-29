@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -50,9 +51,9 @@ def test_cli_evaluate_and_ci_gate_pass_and_regression_fail(
 
     # 3. Create a degraded candidate config (high noise + negative shift) -> must FAIL (exit code 1)
     degraded_cfg = yaml.safe_load((REPO_ROOT / "configs/ci_gate.yaml").read_text(encoding="utf-8"))
-    degraded_cfg["run_name"] = "degraded-candidate"
-    degraded_cfg["provider"]["mock_noise_std"] = 1.8
-    degraded_cfg["provider"]["mock_quality_shift"] = -1.2
+    degraded_cfg["RUN_NAME"] = "degraded-candidate"
+    degraded_cfg["provider"]["MOCK_NOISE_STD"] = 1.8
+    degraded_cfg["provider"]["MOCK_QUALITY_SHIFT"] = -1.2
     degraded_path = tmp_path / "degraded.yaml"
     degraded_path.write_text(yaml.safe_dump(degraded_cfg), encoding="utf-8")
 
@@ -79,3 +80,15 @@ def test_cli_inspect_rubric(monkeypatch: pytest.MonkeyPatch) -> None:
     res = runner.invoke(app, ["inspect-rubric", "rubrics/pointwise_faithfulness_v1.yaml"])
     assert res.exit_code == 0, res.output
     assert "factual_grounding" in res.output
+
+
+@pytest.mark.e2e
+def test_env_file_is_read_from_the_folder_the_command_runs_in(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("JUDGE_ENV_FILE_TEST", "placeholder")  # restores the variable afterwards
+    monkeypatch.delenv("JUDGE_ENV_FILE_TEST")
+    (tmp_path / ".env").write_text("JUDGE_ENV_FILE_TEST=from-file\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    runner.invoke(app, ["evaluate", "--config", "missing.yaml"])
+    assert os.environ.get("JUDGE_ENV_FILE_TEST") == "from-file"

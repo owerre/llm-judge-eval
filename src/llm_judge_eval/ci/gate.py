@@ -35,10 +35,13 @@ def _paired_significance(
             ):
                 base_corr = [1 if base_by_id[i].is_correct else 0 for i in common]
                 cand_corr = [1 if cand_by_id[i].is_correct else 0 for i in common]
-                tests.append(mcnemar_test(base_corr, cand_corr, alpha=alpha))
+                result = mcnemar_test(base_corr, cand_corr, alpha=alpha)
+                result.candidate_worse = sum(cand_corr) < sum(base_corr)
+                tests.append(result)
 
-            # 2. Paired permutation test on per-sample Brier error (p - y)^2
-            if all(
+            # 2. Paired permutation test on per-sample Brier error (p - y)^2, where both answered
+            common = [i for i in common if base_by_id[i].scored and cand_by_id[i].scored]
+            if len(common) >= 5 and all(
                 base_by_id[i].human_pass is not None and cand_by_id[i].human_pass is not None
                 for i in common
             ):
@@ -62,7 +65,9 @@ def _paired_significance(
                     ** 2
                     for i in common
                 ]
-                tests.append(paired_permutation_test(base_err, cand_err, alpha=alpha))
+                result = paired_permutation_test(base_err, cand_err, alpha=alpha)
+                result.candidate_worse = sum(cand_err) > sum(base_err)
+                tests.append(result)
     elif baseline.mode == "pairwise" and candidate.mode == "pairwise":
         pw_base = {r.sample_id: r for r in baseline.pairwise_results}
         pw_cand = {r.sample_id: r for r in candidate.pairwise_results}
@@ -72,8 +77,24 @@ def _paired_significance(
         ):
             base_corr = [1 if pw_base[i].is_correct else 0 for i in common]
             cand_corr = [1 if pw_cand[i].is_correct else 0 for i in common]
-            tests.append(mcnemar_test(base_corr, cand_corr, alpha=alpha))
+            result = mcnemar_test(base_corr, cand_corr, alpha=alpha)
+            result.candidate_worse = sum(cand_corr) < sum(base_corr)
+            tests.append(result)
     return tests
+
+
+def _regression_confirmed(
+    tests: list[SignificanceTestResult], test_name: str, *, required: bool
+) -> bool:
+    """Whether a drop beyond the tolerance should fail the gate.
+
+    With `required`, the drop must be backed by the matching paired test, in the worse direction.
+    If that test could not run there is no evidence of noise, so the drop fails the gate.
+    """
+    if not required:
+        return True
+    matching = [t for t in tests if t.test_name == test_name]
+    return not matching or any(t.statistically_significant and t.candidate_worse for t in matching)
 
 
 def evaluate_quality_gate(
@@ -138,7 +159,8 @@ def evaluate_quality_gate(
                 ),
             )
         )
-    parse_err_rate = round(candidate.parse_errors / max(1, m.n_samples), 4)
+    n_judged = max(1, len(candidate.pointwise_results) + len(candidate.pairwise_results))
+    parse_err_rate = round(candidate.parse_errors / n_judged, 4)
     checks.append(
         MetricCheck(
             name="max_parse_error_rate",
@@ -167,11 +189,7 @@ def evaluate_quality_gate(
     significance: list[SignificanceTestResult] = []
     if baseline is not None:
         same_mode = baseline.mode == candidate.mode
-        same_dataset = (
-            not baseline.dataset_fingerprint
-            or not candidate.dataset_fingerprint
-            or baseline.dataset_fingerprint == candidate.dataset_fingerprint
-        )
+        same_dataset = baseline.dataset_fingerprint == candidate.dataset_fingerprint
         checks.append(
             MetricCheck(
                 name="baseline_dataset_match",
@@ -190,15 +208,37 @@ def evaluate_quality_gate(
             )
         )
 
+        # The offline judge cannot read a rubric, so its score says nothing about a rubric change.
+        if candidate.simulated_telemetry:
+            same_rubric = baseline.rubric_fingerprint == candidate.rubric_fingerprint
+            checks.append(
+                MetricCheck(
+                    name="rubric_unchanged_offline",
+                    passed=same_rubric,
+                    actual=1.0 if same_rubric else 0.0,
+                    threshold=1.0,
+                    message=(
+                        "Rubric matches the baseline"
+                        if same_rubric
+                        else "The rubric changed: evaluate it with a live judge, then update "
+                        "the baseline. The offline judge cannot assess rubric changes."
+                    ),
+                )
+            )
+
         if same_mode and same_dataset:
             significance = _paired_significance(baseline, candidate, thresholds.significance_alpha)
-            any_sig = any(t.statistically_significant for t in significance)
+            required = thresholds.require_significant_regression
+            decisions_worse = _regression_confirmed(
+                significance, "mcnemar_exact", required=required
+            )
+            probabilities_worse = _regression_confirmed(
+                significance, "paired_permutation", required=required
+            )
 
             acc_delta = round(m.accuracy - baseline.metrics.accuracy, 4)
             acc_regressed = (-acc_delta) > thresholds.max_accuracy_regression
-            acc_failed = acc_regressed and (
-                not thresholds.require_significant_regression or any_sig
-            )
+            acc_failed = acc_regressed and decisions_worse
             checks.append(
                 MetricCheck(
                     name="accuracy_regression",
@@ -217,9 +257,7 @@ def evaluate_quality_gate(
 
             kappa_delta = round(m.cohens_kappa - baseline.metrics.cohens_kappa, 4)
             kappa_regressed = (-kappa_delta) > thresholds.max_kappa_regression
-            kappa_failed = kappa_regressed and (
-                not thresholds.require_significant_regression or any_sig
-            )
+            kappa_failed = kappa_regressed and decisions_worse
             checks.append(
                 MetricCheck(
                     name="kappa_regression",
@@ -238,9 +276,7 @@ def evaluate_quality_gate(
 
             if m.ece is not None and baseline.metrics.ece is not None:
                 ece_delta = round(m.ece - baseline.metrics.ece, 4)
-                ece_failed = ece_delta > thresholds.max_ece_regression and (
-                    not thresholds.require_significant_regression or any_sig
-                )
+                ece_failed = ece_delta > thresholds.max_ece_regression and probabilities_worse
                 checks.append(
                     MetricCheck(
                         name="ece_regression",

@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from collections.abc import Sequence
 from pathlib import Path
+
+from pydantic import BaseModel
 
 from llm_judge_eval.config import EvalConfig
 from llm_judge_eval.datasets import load_pairwise_dataset, load_pointwise_dataset
 from llm_judge_eval.judge import JudgeEngine
 from llm_judge_eval.logging_utils import log_event
-from llm_judge_eval.providers import JudgeProvider, build_provider
+from llm_judge_eval.providers import JudgeProvider, ProviderError, build_provider
 from llm_judge_eval.rubrics import load_rubric
 from llm_judge_eval.schemas import CalibrationSummary, EvaluationReport
 from llm_judge_eval.stats import (
@@ -24,8 +27,9 @@ from llm_judge_eval.stats import (
 logger = logging.getLogger("llm_judge_eval.pipeline")
 
 
-def _fingerprint_ids(sample_ids: list[str]) -> str:
-    joined = "|".join(sorted(sample_ids))
+def _fingerprint(items: Sequence[BaseModel]) -> str:
+    """Hash the full content (text and labels), so an edited dataset never passes as the same."""
+    joined = "\n".join(sorted(item.model_dump_json() for item in items))
     return hashlib.sha256(joined.encode("utf-8")).hexdigest()[:16]
 
 
@@ -68,14 +72,19 @@ def run_evaluation(
 
     if config.mode == "pointwise":
         samples = load_pointwise_dataset(dataset_path)
-        fingerprint = _fingerprint_ids([s.sample_id for s in samples])
+        fingerprint = _fingerprint(samples)
         judgments, usage = engine.evaluate_pointwise(
             samples, consistency_trials=config.consistency_trials
         )
 
-        by_id = {j.sample_id: j for j in judgments}
-        raw_probs = [by_id[s.sample_id].normalized_prob for s in samples]
-        y_true = [1 if s.human_pass else 0 for s in samples]
+        # Samples the judge could not answer are left out of the metrics and the calibration fit.
+        # They are limited by max_parse_error_rate and count as wrong in the regression test.
+        by_id = {j.sample_id: j for j in judgments if j.scored}
+        scored_samples = [s for s in samples if s.sample_id in by_id]
+        if not scored_samples:
+            raise ProviderError("The judge gave no usable answer for any sample")
+        raw_probs = [by_id[s.sample_id].normalized_prob for s in scored_samples]
+        y_true = [1 if s.human_pass else 0 for s in scored_samples]
 
         calibration_summary: CalibrationSummary | None = None
         if config.calibration.method != "none":
@@ -88,14 +97,14 @@ def run_evaluation(
                 pass_threshold=rubric.pass_threshold,
                 seed=config.calibration.seed,
             )
-            for s, cal_p in zip(samples, oof_probs, strict=True):
+            for s, cal_p in zip(scored_samples, oof_probs, strict=True):
                 j = by_id[s.sample_id]
                 j.calibrated_prob = round(float(cal_p), 4)
                 j.predicted_pass = j.calibrated_prob >= rubric.pass_threshold
                 j.is_correct = j.predicted_pass == s.human_pass
 
         metrics = compute_pointwise_metrics(
-            samples,
+            scored_samples,
             judgments,
             use_calibrated=config.calibration.method != "none",
             pass_threshold=rubric.pass_threshold,
@@ -104,7 +113,7 @@ def run_evaluation(
             confidence_level=config.calibration.confidence_level,
             seed=config.calibration.seed,
         )
-        bias = compute_pointwise_bias(samples, judgments)
+        bias = compute_pointwise_bias(scored_samples, judgments)
         parse_errors = sum(1 for j in judgments if j.parse_error is not None)
 
         return EvaluationReport(
@@ -116,6 +125,7 @@ def run_evaluation(
             rubric_version=rubric.version,
             dataset_path=str(config.dataset_path),
             dataset_fingerprint=fingerprint,
+            rubric_fingerprint=_fingerprint([rubric]),
             pass_threshold=rubric.pass_threshold,
             parse_errors=parse_errors,
             simulated_telemetry=is_simulated,
@@ -128,18 +138,23 @@ def run_evaluation(
         )
 
     pw_samples = load_pairwise_dataset(dataset_path)
-    fingerprint = _fingerprint_ids([s.sample_id for s in pw_samples])
+    fingerprint = _fingerprint(pw_samples)
     pw_judgments, usage = engine.evaluate_pairwise(
         pw_samples, check_position_swap=config.check_position_swap
     )
+    scored_ids = {j.sample_id for j in pw_judgments if j.scored}
+    scored_pairs = [s for s in pw_samples if s.sample_id in scored_ids]
+    if not scored_pairs:
+        raise ProviderError("The judge gave no usable answer for any pair")
+    scored_judgments = [j for j in pw_judgments if j.scored]
     metrics = compute_pairwise_metrics(
-        pw_samples,
-        pw_judgments,
+        scored_pairs,
+        scored_judgments,
         n_bootstrap=config.calibration.n_bootstrap,
         confidence_level=config.calibration.confidence_level,
         seed=config.calibration.seed,
     )
-    bias = compute_pairwise_bias(pw_samples, pw_judgments)
+    bias = compute_pairwise_bias(scored_pairs, scored_judgments)
     parse_errors = sum(1 for j in pw_judgments if j.parse_error is not None)
 
     return EvaluationReport(
@@ -151,6 +166,7 @@ def run_evaluation(
         rubric_version=rubric.version,
         dataset_path=str(config.dataset_path),
         dataset_fingerprint=fingerprint,
+        rubric_fingerprint=_fingerprint([rubric]),
         pass_threshold=rubric.pass_threshold,
         parse_errors=parse_errors,
         simulated_telemetry=is_simulated,

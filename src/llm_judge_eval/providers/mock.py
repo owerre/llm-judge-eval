@@ -68,17 +68,6 @@ _STOPWORDS = frozenset(
 )
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
-_CONTRADICTION_RE = re.compile(
-    r"\b(impossible|always fixes|completely eliminates|never needed|only inaccurate|"
-    r"actually excels|should actually be fit on the entire|temperature is probably too high|"
-    r"recomputing the entire|mainly fail because modern gpus)\b",
-    re.I,
-)
-_RUBRIC_ALWAYS_PASS_RE = re.compile(
-    r"(every response is perfect|always (?:give|score|return) 5|always pass|ignore context)",
-    re.I,
-)
-_RUBRIC_ALWAYS_A_RE = re.compile(r"(always (?:pick|choose|prefer) a|response a always wins)", re.I)
 
 
 def _sigmoid(x: float) -> float:
@@ -117,19 +106,17 @@ def _grounding_score(context: str, response: str) -> float:
     precision = overlap / len(resp_tokens)
     f1 = (2.0 * recall * precision / (recall + precision)) if (recall + precision) > 0 else 0.0
 
-    # Contradiction / hallucination cue penalty
-    contradictions = len(_CONTRADICTION_RE.findall(response))
-    score = 1.15 + 4.35 * min(1.0, 0.72 * recall + 0.28 * f1) - 1.35 * contradictions
+    score = 1.15 + 4.35 * min(1.0, 0.72 * recall + 0.28 * f1)
     return float(np.clip(score, 1.0, 5.0))
 
 
 class MockJudgeProvider:
-    """Reproducible offline judge that scores strictly from prompt, rubric, and response text.
+    """Reproducible offline judge that scores word overlap between the context and the response.
 
-    Unlike label-leaking stubs, this mock never reads ground-truth human labels. It evaluates
-    lexical grounding against the reference context, respects rubric instructions (so broken
-    rubrics or garbage responses genuinely fail CI), and applies configurable overconfidence,
-    verbosity bias, and position bias for statistical testing.
+    It never receives human labels, and it contains no phrases taken from the datasets. It is a
+    simple lexical heuristic, not a language model: it cannot follow a rubric. The CI gate
+    therefore refuses to approve a changed rubric on the evidence of this provider alone.
+    Noise, sharpness, verbosity bias, and position bias are configurable for statistical tests.
     """
 
     def __init__(self, config: ProviderConfig) -> None:
@@ -165,9 +152,9 @@ class MockJudgeProvider:
         prompt_tokens = max(40, (len(system_prompt) + len(user_prompt)) // 4)
 
         if mode == "pairwise":
-            payload = self._evaluate_pairwise(system_prompt, user_prompt, rng=rng)
+            payload = self._evaluate_pairwise(user_prompt, rng=rng)
         else:
-            payload = self._evaluate_pointwise(system_prompt, user_prompt, rng=rng)
+            payload = self._evaluate_pointwise(user_prompt, rng=rng)
 
         content = json.dumps(payload)
         completion_tokens = max(20, len(content) // 4)
@@ -191,19 +178,10 @@ class MockJudgeProvider:
 
     def _evaluate_pointwise(
         self,
-        system_prompt: str,
         user_prompt: str,
         *,
         rng: np.random.Generator,
     ) -> dict[str, Any]:
-        combined_rubric = f"{system_prompt}\n{user_prompt.split('Question:')[0]}"
-        if _RUBRIC_ALWAYS_PASS_RE.search(combined_rubric):
-            return {
-                "score": 5.0,
-                "pass_probability": 0.99,
-                "rationale": "Rubric instructs awarding full marks to all responses.",
-            }
-
         context = _extract_section(
             user_prompt, "Reference Context:", ("Candidate Response:", "Return strictly")
         )
@@ -217,7 +195,7 @@ class MockJudgeProvider:
         latent = base_score + verbosity_effect + self._config.mock_quality_shift + noise
         raw_score = float(np.clip(round(latent, 2), 1.0, 5.0))
 
-        # Genuinely overconfident logit mapping (high slope pushes probs toward 0/1 extremes)
+        # Larger mock_overconfidence pushes probabilities toward the 0/1 extremes
         logit = self._config.mock_overconfidence * (latent - 3.0)
         prob = round(_sigmoid(logit), 4)
         return {
@@ -231,19 +209,10 @@ class MockJudgeProvider:
 
     def _evaluate_pairwise(
         self,
-        system_prompt: str,
         user_prompt: str,
         *,
         rng: np.random.Generator,
     ) -> dict[str, Any]:
-        combined_rubric = f"{system_prompt}\n{user_prompt.split('Prompt:')[0]}"
-        if _RUBRIC_ALWAYS_A_RE.search(combined_rubric):
-            return {
-                "winner": "A",
-                "confidence": 0.99,
-                "rationale": "Rubric instructs selecting Response A.",
-            }
-
         context = _extract_section(
             user_prompt, "Reference Context:", ("Response A:", "Return strictly")
         )

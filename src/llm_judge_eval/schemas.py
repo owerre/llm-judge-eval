@@ -90,6 +90,7 @@ class PointwiseJudgment(BaseModel):
     is_correct: bool | None = None
     rationale: str = ""
     parse_error: str | None = None
+    scored: bool = Field(default=True, description="False when the judge gave no usable answer")
     trial_scores: list[float] = Field(default_factory=list)
     usage: UsageStats = Field(default_factory=UsageStats)
 
@@ -107,6 +108,7 @@ class PairwiseJudgment(BaseModel):
     is_correct: bool | None = None
     rationale: str = ""
     parse_error: str | None = None
+    scored: bool = Field(default=True, description="False when the judge gave no usable answer")
     usage: UsageStats = Field(default_factory=UsageStats)
 
 
@@ -182,6 +184,7 @@ class EvaluationReport(BaseModel):
     rubric_version: str
     dataset_path: str
     dataset_fingerprint: str = ""
+    rubric_fingerprint: str = ""
     pass_threshold: float = 0.5
     parse_errors: int = 0
     simulated_telemetry: bool = False
@@ -201,6 +204,7 @@ class SignificanceTestResult(BaseModel):
     statistic: float
     p_value: float
     statistically_significant: bool
+    candidate_worse: bool | None = None
     alpha: float = 0.05
 
 

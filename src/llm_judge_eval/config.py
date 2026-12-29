@@ -87,10 +87,28 @@ class EvalConfig(BaseModel):
     log_json: bool = False
 
 
+def _lowercase_keys(node: Any, section: str = "") -> Any:
+    """Return the YAML tree with lowercase keys, refusing a setting that is given twice."""
+    if not isinstance(node, dict):
+        return node
+    result: dict[str, Any] = {}
+    for key, value in node.items():
+        name = str(key).lower()
+        path = f"{section}.{name}" if section else name
+        if name in result:
+            raise ValueError(f"Setting '{path}' appears more than once with different letter case")
+        result[name] = _lowercase_keys(value, path)
+    return result
+
+
 def load_config(path: str | Path) -> EvalConfig:
-    """Load and validate an EvalConfig from a YAML file."""
+    """Load and validate an EvalConfig from a YAML file.
+
+    Settings are written in capitals (`MIN_ACCURACY`) under lowercase sections (`gates`);
+    lowercase settings are accepted too.
+    """
     config_path = Path(path)
     if not config_path.exists():
         raise FileNotFoundError(f"Configuration file not found: {config_path}")
-    raw: dict[str, Any] = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
-    return EvalConfig.model_validate(raw)
+    raw = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+    return EvalConfig.model_validate(_lowercase_keys(raw))

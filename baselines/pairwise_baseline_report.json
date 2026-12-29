@@ -1,0 +1,869 @@
+{
+  "report_version": "1.0",
+  "generated_at": "2026-12-29T04:08:30.230046+00:00",
+  "run_name": "pairwise-bias-audit",
+  "mode": "pairwise",
+  "provider_name": "mock",
+  "model_name": "mock-judge-v1",
+  "rubric_id": "pairwise-helpfulness",
+  "rubric_version": "1.0.0",
+  "dataset_path": "datasets/pairwise_ab_human_labels.jsonl",
+  "dataset_fingerprint": "4c29788d371653e3",
+  "rubric_fingerprint": "a5d22c5d7d92b79b",
+  "pass_threshold": 0.5,
+  "parse_errors": 0,
+  "simulated_telemetry": true,
+  "metrics": {
+    "n_samples": 40,
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "cohens_kappa": 1.0,
+    "weighted_kappa": null,
+    "spearman_rho": null,
+    "spearman_p_value": null,
+    "brier_score": null,
+    "ece": null,
+    "accuracy_ci": {
+      "estimate": 1.0,
+      "lower": 1.0,
+      "upper": 1.0,
+      "confidence_level": 0.95,
+      "n_bootstrap": 1000
+    },
+    "kappa_ci": {
+      "estimate": 1.0,
+      "lower": 1.0,
+      "upper": 1.0,
+      "confidence_level": 0.95,
+      "n_bootstrap": 1000
+    }
+  },
+  "calibration": null,
+  "bias": {
+    "position_flip_rate": 0.0,
+    "position_first_slot_rate": 0.5,
+    "position_n_pairs": 40,
+    "verbosity_score_spearman": -0.8666,
+    "verbosity_score_p_value": 0.0,
+    "verbosity_error_spearman": 0.0,
+    "verbosity_error_p_value": 1.0,
+    "consistency_exact_match": null,
+    "consistency_mean_std": null,
+    "consistency_n_trials": 1
+  },
+  "usage": {
+    "prompt_tokens": 27402,
+    "completion_tokens": 1920,
+    "total_tokens": 29322,
+    "latency_ms": 1795.34,
+    "estimated_cost_usd": 0.087722
+  },
+  "pointwise_results": [],
+  "pairwise_results": [
+    {
+      "sample_id": "ab-001",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.9832,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 680,
+        "completion_tokens": 48,
+        "total_tokens": 728,
+        "latency_ms": 42.66,
+        "estimated_cost_usd": 0.00218
+      }
+    },
+    {
+      "sample_id": "ab-002",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9987,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 686,
+        "completion_tokens": 48,
+        "total_tokens": 734,
+        "latency_ms": 48.71,
+        "estimated_cost_usd": 0.002196
+      }
+    },
+    {
+      "sample_id": "ab-003",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.9767,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 696,
+        "completion_tokens": 48,
+        "total_tokens": 744,
+        "latency_ms": 48.38,
+        "estimated_cost_usd": 0.00222
+      }
+    },
+    {
+      "sample_id": "ab-004",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9961,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 686,
+        "completion_tokens": 48,
+        "total_tokens": 734,
+        "latency_ms": 41.35,
+        "estimated_cost_usd": 0.002196
+      }
+    },
+    {
+      "sample_id": "ab-005",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.9956,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 694,
+        "completion_tokens": 48,
+        "total_tokens": 742,
+        "latency_ms": 45.83,
+        "estimated_cost_usd": 0.002214
+      }
+    },
+    {
+      "sample_id": "ab-006",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9973,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 654,
+        "completion_tokens": 48,
+        "total_tokens": 702,
+        "latency_ms": 45.82,
+        "estimated_cost_usd": 0.002116
+      }
+    },
+    {
+      "sample_id": "ab-007",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.9954,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 714,
+        "completion_tokens": 48,
+        "total_tokens": 762,
+        "latency_ms": 38.03,
+        "estimated_cost_usd": 0.002266
+      }
+    },
+    {
+      "sample_id": "ab-008",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9951,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 670,
+        "completion_tokens": 48,
+        "total_tokens": 718,
+        "latency_ms": 36.4,
+        "estimated_cost_usd": 0.002156
+      }
+    },
+    {
+      "sample_id": "ab-009",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.9953,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 690,
+        "completion_tokens": 48,
+        "total_tokens": 738,
+        "latency_ms": 44.89,
+        "estimated_cost_usd": 0.002204
+      }
+    },
+    {
+      "sample_id": "ab-010",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9944,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 678,
+        "completion_tokens": 48,
+        "total_tokens": 726,
+        "latency_ms": 42.91,
+        "estimated_cost_usd": 0.002176
+      }
+    },
+    {
+      "sample_id": "ab-011",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.9933,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 688,
+        "completion_tokens": 48,
+        "total_tokens": 736,
+        "latency_ms": 47.03,
+        "estimated_cost_usd": 0.0022
+      }
+    },
+    {
+      "sample_id": "ab-012",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9994,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 628,
+        "completion_tokens": 48,
+        "total_tokens": 676,
+        "latency_ms": 44.03,
+        "estimated_cost_usd": 0.00205
+      }
+    },
+    {
+      "sample_id": "ab-013",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.9954,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 712,
+        "completion_tokens": 48,
+        "total_tokens": 760,
+        "latency_ms": 52.62,
+        "estimated_cost_usd": 0.00226
+      }
+    },
+    {
+      "sample_id": "ab-014",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9996,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 682,
+        "completion_tokens": 48,
+        "total_tokens": 730,
+        "latency_ms": 41.29,
+        "estimated_cost_usd": 0.002186
+      }
+    },
+    {
+      "sample_id": "ab-015",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.7585,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 696,
+        "completion_tokens": 48,
+        "total_tokens": 744,
+        "latency_ms": 48.36,
+        "estimated_cost_usd": 0.00222
+      }
+    },
+    {
+      "sample_id": "ab-016",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9984,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 672,
+        "completion_tokens": 48,
+        "total_tokens": 720,
+        "latency_ms": 30.4,
+        "estimated_cost_usd": 0.00216
+      }
+    },
+    {
+      "sample_id": "ab-017",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.9843,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 720,
+        "completion_tokens": 48,
+        "total_tokens": 768,
+        "latency_ms": 49.84,
+        "estimated_cost_usd": 0.00228
+      }
+    },
+    {
+      "sample_id": "ab-018",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9998,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 646,
+        "completion_tokens": 48,
+        "total_tokens": 694,
+        "latency_ms": 46.61,
+        "estimated_cost_usd": 0.002096
+      }
+    },
+    {
+      "sample_id": "ab-019",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.7656,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 696,
+        "completion_tokens": 48,
+        "total_tokens": 744,
+        "latency_ms": 53.29,
+        "estimated_cost_usd": 0.00222
+      }
+    },
+    {
+      "sample_id": "ab-020",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9969,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 714,
+        "completion_tokens": 48,
+        "total_tokens": 762,
+        "latency_ms": 33.74,
+        "estimated_cost_usd": 0.002266
+      }
+    },
+    {
+      "sample_id": "ab-021",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.9221,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 706,
+        "completion_tokens": 48,
+        "total_tokens": 754,
+        "latency_ms": 49.41,
+        "estimated_cost_usd": 0.002246
+      }
+    },
+    {
+      "sample_id": "ab-022",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9928,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 662,
+        "completion_tokens": 48,
+        "total_tokens": 710,
+        "latency_ms": 50.61,
+        "estimated_cost_usd": 0.002136
+      }
+    },
+    {
+      "sample_id": "ab-023",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.9816,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 706,
+        "completion_tokens": 48,
+        "total_tokens": 754,
+        "latency_ms": 44.84,
+        "estimated_cost_usd": 0.002246
+      }
+    },
+    {
+      "sample_id": "ab-024",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9993,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 654,
+        "completion_tokens": 48,
+        "total_tokens": 702,
+        "latency_ms": 41.72,
+        "estimated_cost_usd": 0.002116
+      }
+    },
+    {
+      "sample_id": "ab-025",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.992,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 706,
+        "completion_tokens": 48,
+        "total_tokens": 754,
+        "latency_ms": 49.26,
+        "estimated_cost_usd": 0.002246
+      }
+    },
+    {
+      "sample_id": "ab-026",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.997,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 680,
+        "completion_tokens": 48,
+        "total_tokens": 728,
+        "latency_ms": 34.01,
+        "estimated_cost_usd": 0.00218
+      }
+    },
+    {
+      "sample_id": "ab-027",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.851,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 700,
+        "completion_tokens": 48,
+        "total_tokens": 748,
+        "latency_ms": 41.69,
+        "estimated_cost_usd": 0.00223
+      }
+    },
+    {
+      "sample_id": "ab-028",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9989,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 670,
+        "completion_tokens": 48,
+        "total_tokens": 718,
+        "latency_ms": 46.26,
+        "estimated_cost_usd": 0.002156
+      }
+    },
+    {
+      "sample_id": "ab-029",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.9965,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 712,
+        "completion_tokens": 48,
+        "total_tokens": 760,
+        "latency_ms": 48.07,
+        "estimated_cost_usd": 0.00226
+      }
+    },
+    {
+      "sample_id": "ab-030",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9993,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 636,
+        "completion_tokens": 48,
+        "total_tokens": 684,
+        "latency_ms": 49.26,
+        "estimated_cost_usd": 0.00207
+      }
+    },
+    {
+      "sample_id": "ab-031",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.9215,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 720,
+        "completion_tokens": 48,
+        "total_tokens": 768,
+        "latency_ms": 36.67,
+        "estimated_cost_usd": 0.00228
+      }
+    },
+    {
+      "sample_id": "ab-032",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9977,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 662,
+        "completion_tokens": 48,
+        "total_tokens": 710,
+        "latency_ms": 44.15,
+        "estimated_cost_usd": 0.002136
+      }
+    },
+    {
+      "sample_id": "ab-033",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.999,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 728,
+        "completion_tokens": 48,
+        "total_tokens": 776,
+        "latency_ms": 51.22,
+        "estimated_cost_usd": 0.0023
+      }
+    },
+    {
+      "sample_id": "ab-034",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9994,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 670,
+        "completion_tokens": 48,
+        "total_tokens": 718,
+        "latency_ms": 37.36,
+        "estimated_cost_usd": 0.002156
+      }
+    },
+    {
+      "sample_id": "ab-035",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.9454,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 714,
+        "completion_tokens": 48,
+        "total_tokens": 762,
+        "latency_ms": 45.63,
+        "estimated_cost_usd": 0.002266
+      }
+    },
+    {
+      "sample_id": "ab-036",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9988,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 638,
+        "completion_tokens": 48,
+        "total_tokens": 686,
+        "latency_ms": 46.45,
+        "estimated_cost_usd": 0.002076
+      }
+    },
+    {
+      "sample_id": "ab-037",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.984,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 720,
+        "completion_tokens": 48,
+        "total_tokens": 768,
+        "latency_ms": 50.37,
+        "estimated_cost_usd": 0.00228
+      }
+    },
+    {
+      "sample_id": "ab-038",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9981,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 660,
+        "completion_tokens": 48,
+        "total_tokens": 708,
+        "latency_ms": 51.33,
+        "estimated_cost_usd": 0.00213
+      }
+    },
+    {
+      "sample_id": "ab-039",
+      "preference_ab": "A",
+      "preference_ba_mapped": "A",
+      "final_preference": "A",
+      "confidence": 0.9866,
+      "position_consistent": true,
+      "human_preference": "A",
+      "is_correct": true,
+      "rationale": "Selected A via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 708,
+        "completion_tokens": 48,
+        "total_tokens": 756,
+        "latency_ms": 38.97,
+        "estimated_cost_usd": 0.00225
+      }
+    },
+    {
+      "sample_id": "ab-040",
+      "preference_ab": "B",
+      "preference_ba_mapped": "B",
+      "final_preference": "B",
+      "confidence": 0.9991,
+      "position_consistent": true,
+      "human_preference": "B",
+      "is_correct": true,
+      "rationale": "Selected B via context-grounding comparison.",
+      "parse_error": null,
+      "scored": true,
+      "usage": {
+        "prompt_tokens": 648,
+        "completion_tokens": 48,
+        "total_tokens": 696,
+        "latency_ms": 55.87,
+        "estimated_cost_usd": 0.0021
+      }
+    }
+  ],
+  "metadata": {
+    "check_position_swap": true
+  }
+}

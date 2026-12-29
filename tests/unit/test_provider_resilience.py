@@ -92,3 +92,34 @@ def test_openai_compat_provider_with_mock_transport() -> None:
     assert parse_judge_json(completion.content)["score"] == 4.5
     assert completion.usage.total_tokens == 150
     assert completion.usage.estimated_cost_usd > 0.0
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("failure", ["dropped", "html", "empty", "null_usage"])
+def test_openai_compat_provider_recovers_from_one_bad_reply(failure: str) -> None:
+    calls = {"n": 0}
+
+    def reply(content: str | None, usage: dict[str, int] | None) -> httpx.Response:
+        return httpx.Response(
+            200, json={"choices": [{"message": {"content": content}}], "usage": usage}
+        )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            if failure == "dropped":
+                raise httpx.ReadError("connection reset", request=request)
+            if failure == "html":
+                return httpx.Response(200, text="<html>gateway</html>")
+            if failure == "empty":
+                return reply(None, None)
+        return reply('{"score": 4}', None)
+
+    cfg = ProviderConfig(type="openai_compat", max_retries=1, rate_limit_rps=1000.0)
+    provider = OpenAICompatibleProvider(
+        cfg, client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key-not-real"}):
+        completion = provider.complete("sys", "user")
+    assert parse_judge_json(completion.content)["score"] == 4
+    assert calls["n"] == (1 if failure == "null_usage" else 2)

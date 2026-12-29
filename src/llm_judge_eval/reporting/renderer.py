@@ -122,6 +122,8 @@ def render_markdown_report(
     b = report.bias
     flip_val = _fmt_opt(b.position_flip_rate)
     err_rho = _fmt_opt(b.verbosity_error_spearman)
+    if b.verbosity_error_p_value is not None:
+        err_rho += f" (p={b.verbosity_error_p_value:.4f})"
     exact_match = _fmt_opt(b.consistency_exact_match)
     lines.extend(
         [

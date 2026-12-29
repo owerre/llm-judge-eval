@@ -86,7 +86,7 @@ class OpenAICompatibleProvider:
                 else:
                     with httpx.Client(timeout=self._config.timeout_seconds) as client:
                         response = client.post(url, json=payload, headers=headers)
-            except (httpx.TimeoutException, httpx.ConnectError) as exc:
+            except httpx.TransportError as exc:
                 raise ProviderError(
                     f"Network error calling judge API: {exc}", retryable=True
                 ) from exc
@@ -107,16 +107,24 @@ class OpenAICompatibleProvider:
                     retryable=False,
                 )
 
-            data = response.json()
             try:
-                content = str(data["choices"][0]["message"]["content"])
+                data = response.json()
+            except ValueError as exc:
+                raise ProviderError(
+                    "Judge API returned a body that is not JSON", retryable=True
+                ) from exc
+            try:
+                content = data["choices"][0]["message"]["content"]
             except (KeyError, IndexError, TypeError) as exc:
                 raise ProviderError(
                     f"Unexpected chat completion response structure: {exc}",
                     retryable=False,
                 ) from exc
 
-            usage_raw = data.get("usage", {})
+            if not isinstance(content, str) or not content.strip():
+                raise ProviderError("Judge API returned an empty completion", retryable=True)
+
+            usage_raw = data.get("usage") or {}
             prompt_tokens = int(usage_raw.get("prompt_tokens", 0))
             completion_tokens = int(usage_raw.get("completion_tokens", 0))
             total_tokens = int(usage_raw.get("total_tokens", prompt_tokens + completion_tokens))
