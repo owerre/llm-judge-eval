@@ -7,9 +7,10 @@ from pathlib import Path
 
 import pytest
 import yaml
-from typer.testing import CliRunner
+from typer.testing import CliRunner, Result
 
 from llm_judge_eval.cli import app
+from llm_judge_eval.reporting import load_report
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = REPO_ROOT / "tests" / "fixtures"
@@ -93,3 +94,34 @@ def test_env_file_is_read_from_the_folder_the_command_runs_in(
     monkeypatch.chdir(tmp_path)
     runner.invoke(app, ["evaluate", "--config", "missing.yaml"])
     assert os.environ.get("JUDGE_ENV_FILE_TEST") == "from-file"
+
+
+@pytest.mark.e2e
+def test_compare_judges_prints_both_judges_and_rejects_different_data(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(REPO_ROOT)
+    monkeypatch.setenv("COLUMNS", "120")
+
+    def compare(*names: str) -> Result:
+        args = [part for name in names for part in ("--config", f"configs/{name}.yaml")]
+        return runner.invoke(app, ["compare-judges", *args, "--output-dir", str(tmp_path)])
+
+    pairwise = compare("pairwise_gpt4", "pairwise_haiku_recorded")
+    assert pairwise.exit_code == 0, pairwise.output
+    for text in ("gpt-4", "claude-haiku-5-5", "67.2%", "65.6%", "16.0%", "9.7%"):
+        assert text in pairwise.output
+    assert (tmp_path / "pairwise-haiku-recorded" / "report.md").exists()
+
+    pointwise = compare("pointwise_gpt4", "pointwise_haiku_recorded")
+    assert pointwise.exit_code == 0, pointwise.output
+    assert "0.102 → 0.025" in pointwise.output
+    assert "0.064 → 0.044" in pointwise.output
+    for name in ("pointwise-gpt4", "pointwise-haiku-recorded"):
+        report = load_report(tmp_path / name / "report.json")
+        assert report.calibration is not None
+        assert report.metrics.ece == report.calibration.calibrated_ece
+
+    assert compare("pairwise_gpt4").exit_code == 2
+    assert compare("pairwise_gpt4", "pairwise_gpt4").exit_code == 2
+    assert compare("pairwise_gpt4", "pointwise_gpt4").exit_code == 2

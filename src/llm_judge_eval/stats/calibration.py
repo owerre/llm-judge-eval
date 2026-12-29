@@ -201,6 +201,8 @@ def cross_validated_calibration(
             fold_cal = build_calibrator(method).fit(p[train_idx], y[train_idx])
             oof_probs[val_idx] = fold_cal.predict(p[val_idx])
 
+    # Reports store 4 decimals. Score those same values, or a point on a bin edge can switch bins.
+    oof_probs = np.round(oof_probs, 4)
     full_cal = build_calibrator(method).fit(p, y)
 
     raw_brier = brier_score(y.tolist(), p.tolist())

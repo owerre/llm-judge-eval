@@ -36,15 +36,21 @@ def _print_summary(report: EvaluationReport, gate: GateDecision | None = None) -
     table.add_row("Cohen's Kappa", f"{m.cohens_kappa:.4f}")
     if m.spearman_rho is not None:
         table.add_row("Spearman Rho", f"{m.spearman_rho:.4f}")
-    if m.brier_score is not None:
-        table.add_row("Brier Score", f"{m.brier_score:.4f}")
-    if m.ece is not None:
-        table.add_row("ECE", f"{m.ece:.4f}")
     if report.calibration is not None:
+        cal = report.calibration
         table.add_row(
-            f"Calibration ({report.calibration.method}) ECE Delta",
-            f"{report.calibration.ece_improvement:+.4f}",
+            "Brier Score, before → after calibration",
+            f"{cal.raw_brier:.4f} → {cal.calibrated_brier:.4f}",
         )
+        table.add_row(
+            "Calibration error (ECE), before → after",
+            f"{cal.raw_ece:.4f} → {cal.calibrated_ece:.4f}",
+        )
+    else:
+        if m.brier_score is not None:
+            table.add_row("Brier Score", f"{m.brier_score:.4f}")
+        if m.ece is not None:
+            table.add_row("Calibration error (ECE)", f"{m.ece:.4f}")
     if report.reference is not None:
         longer = report.reference.longer_answer_kappa
         table.add_row("Kappa of always picking the longer answer", f"{longer:.4f}")
@@ -56,6 +62,30 @@ def _print_summary(report: EvaluationReport, gate: GateDecision | None = None) -
     if gate is not None:
         style = "green bold" if gate.passed else "red bold"
         console.print(f"\n[{style}]{gate.summary}[/{style}]")
+
+
+def _percent(value: float | None) -> str:
+    return "-" if value is None else f"{value:.1%}"
+
+
+def _comparison_rows(report: EvaluationReport) -> dict[str, str]:
+    """The figures that tell two judges apart, ready to print."""
+    m, cal, bias = report.metrics, report.calibration, report.bias
+    accuracy = _percent(m.accuracy)
+    if m.accuracy_ci is not None:
+        accuracy += f" ({m.accuracy_ci.lower * 100:.1f} to {m.accuracy_ci.upper * 100:.1f})"
+    rows = {"Accuracy (95% interval)": accuracy, "Cohen's kappa": f"{m.cohens_kappa:.3f}"}
+    if report.mode == "pairwise":
+        scored = [r for r in report.pairwise_results if r.scored]
+        ties = sum(r.final_preference == "tie" for r in scored)
+        lean = bias.verbosity_error_spearman
+        rows["Verdict flips on answer swap"] = _percent(bias.position_flip_rate)
+        rows["Lean toward the longer answer"] = "-" if lean is None else f"{lean:.2f}"
+        rows["Calls a tie"] = _percent(ties / len(scored) if scored else None)
+    elif cal is not None:
+        rows["ECE, raw → calibrated"] = f"{cal.raw_ece:.3f} → {cal.calibrated_ece:.3f}"
+        rows["Brier, raw → calibrated"] = f"{cal.raw_brier:.3f} → {cal.calibrated_brier:.3f}"
+    return rows
 
 
 def _run(cfg: EvalConfig, output_dir: Path, resume: bool) -> EvaluationReport:
@@ -137,6 +167,49 @@ def compare(
     console.print(f"Comparison written: {paths['report_md']} | {paths['gate_json']}")
     if not decision.passed:
         raise typer.Exit(code=1)
+
+
+@app.command("compare-judges")
+def compare_judges(
+    configs: list[Path] = typer.Option(
+        ..., "--config", "-c", help="Config of one judge. Repeat it for every judge."
+    ),
+    output_dir: Path = typer.Option(
+        Path("artifacts/judges"), "--output-dir", "-o", help="Directory for each judge's report."
+    ),
+    resume: bool = typer.Option(
+        False, "--resume", help="Continue an interrupted run without judging samples twice."
+    ),
+) -> None:
+    """Evaluate several judges on the same data and print them side by side."""
+    load_dotenv(find_dotenv(usecwd=True))
+    loaded = [load_config(path) for path in configs]
+    if len(loaded) < 2:
+        raise typer.BadParameter("Give --config at least twice.")
+    if len({cfg.run_name for cfg in loaded}) < len(loaded):
+        raise typer.BadParameter("Every config needs its own RUN_NAME.")
+    if len({(cfg.mode, cfg.dataset_path) for cfg in loaded}) > 1:
+        raise typer.BadParameter("The judges must use the same MODE and DATASET_PATH.")
+    configure_logging(level="WARNING")
+
+    reports = []
+    for cfg in loaded:
+        report = _run(cfg, output_dir / cfg.run_name, resume)
+        write_artifacts(output_dir / cfg.run_name, report)
+        reports.append(report)
+    if len({(r.dataset_fingerprint, r.metrics.n_samples) for r in reports}) > 1:
+        console.print("[yellow]The judges were not scored on the same samples.[/yellow]")
+
+    unit = "pairs of answers" if reports[0].mode == "pairwise" else "single answers"
+    table = Table(title=f"Judges against people: {reports[0].metrics.n_samples:,} {unit}")
+    table.add_column("Metric", style="bold")
+    for report in reports:
+        table.add_column(report.model_name, justify="right")
+    rows = [_comparison_rows(report) for report in reports]
+    for name in rows[0]:
+        table.add_row(name, *(row.get(name, "-") for row in rows))
+    console.print(table)
+    console.print(f"Full reports: {output_dir}/*/report.md")
 
 
 @app.command("inspect-rubric")

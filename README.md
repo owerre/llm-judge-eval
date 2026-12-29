@@ -55,15 +55,16 @@ flowchart TB
 
 ## Quick start
 
-You need Python 3.12+, `make`, and [`uv`](https://docs.astral.sh/uv/). The repository replays GPT-4's saved verdicts, so you need no API key and pay nothing.
+You need Python 3.12+, `make`, and [`uv`](https://docs.astral.sh/uv/). The repository replays saved verdicts from GPT-4 and Claude Haiku 5.5, so you need no API key and pay nothing.
 
 ```bash
 git clone https://github.com/owerre/llm-judge-eval.git
 cd llm-judge-eval
 make install
-make eval-demo      # evaluate GPT-4 against people; writes artifacts/*/report.md
-make ci-gate        # compare with the committed baselines, as CI does
-make blocked-demo   # swap in a worse judge and watch the gate block it
+make eval-demo        # evaluate GPT-4 against people; writes artifacts/*/report.md
+make compare-judges   # put GPT-4 and Claude Haiku 5.5 side by side
+make ci-gate          # compare GPT-4 with its committed baselines, as CI does
+make blocked-demo     # swap in a worse judge; the gate should print FAIL and block it
 ```
 
 ## Results
@@ -98,11 +99,7 @@ It is too close to call on accuracy. Haiku is steadier, and judging all 1,814 pa
 
 The accuracy gap is 1.6 points, but the data fits anything from Haiku 4 points worse to 1 point better. The gap in changed verdicts is larger than chance.
 
-The judges used different prompts: GPT-4 had MT-Bench's own, and Haiku had [the rubric in this repository](rubrics/pairwise_chat_quality_v1.yaml). So this compares two setups, not only two models. Haiku's verdicts are saved too, so you can check them without a key:
-
-```bash
-.venv/bin/llm-judge-eval evaluate --config configs/pairwise_haiku_recorded.yaml
-```
+The judges used different prompts: GPT-4 had MT-Bench's own, and Haiku had [the rubric in this repository](rubrics/pairwise_chat_quality_v1.yaml). So this compares two setups, not only two models. Haiku's verdicts are saved too, so `make compare-judges` reproduces both columns without a key.
 
 ### Where can they not?
 

@@ -1,6 +1,6 @@
 {
   "report_version": "1.0",
-  "generated_at": "2026-12-29T06:39:17.256146+00:00",
+  "generated_at": "2026-12-29T13:02:53.168854+00:00",
   "run_name": "pointwise-gpt4",
   "mode": "pointwise",
   "provider_name": "recorded",
@@ -46,11 +46,11 @@
     "raw_brier": 0.1411,
     "calibrated_brier": 0.1277,
     "raw_ece": 0.1022,
-    "calibrated_ece": 0.0259,
+    "calibrated_ece": 0.0251,
     "raw_accuracy": 0.8268,
     "calibrated_accuracy": 0.8268,
     "brier_improvement": 0.0134,
-    "ece_improvement": 0.0763,
+    "ece_improvement": 0.0772,
     "parameters": {
       "n_thresholds": 11
     }

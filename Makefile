@@ -1,4 +1,4 @@
-.PHONY: install lint format typecheck test test-cov eval-demo ci-gate blocked-demo update-baselines data plots check clean
+.PHONY: install lint format typecheck test test-cov eval-demo compare-judges ci-gate blocked-demo update-baselines data plots check clean
 
 VENV := .venv/bin
 
@@ -24,6 +24,11 @@ eval-demo:
 	$(VENV)/llm-judge-eval evaluate --config configs/pairwise_gpt4.yaml --output-dir artifacts/pairwise
 	$(VENV)/llm-judge-eval evaluate --config configs/pointwise_gpt4.yaml --output-dir artifacts/pointwise
 
+# Puts GPT-4 and Claude Haiku 5.5 side by side, from their saved verdicts.
+compare-judges:
+	$(VENV)/llm-judge-eval compare-judges -c configs/pairwise_gpt4.yaml -c configs/pairwise_haiku_recorded.yaml
+	$(VENV)/llm-judge-eval compare-judges -c configs/pointwise_gpt4.yaml -c configs/pointwise_haiku_recorded.yaml
+
 ci-gate:
 	$(VENV)/llm-judge-eval ci-gate --config configs/pairwise_gpt4.yaml --baseline baselines/pairwise_gpt4.json --output-dir artifacts/ci-pairwise
 	$(VENV)/llm-judge-eval ci-gate --config configs/pointwise_gpt4.yaml --baseline baselines/pointwise_gpt4.json --output-dir artifacts/ci-pointwise
@@ -31,6 +36,7 @@ ci-gate:
 # Replaces GPT-4 with the rule "the longer answer wins". The gate is expected to block it.
 blocked-demo:
 	! $(VENV)/llm-judge-eval ci-gate --config configs/pairwise_longer_answer.yaml --baseline baselines/pairwise_gpt4.json --output-dir artifacts/blocked
+	@echo "Blocked, as expected: this judge is worse than GPT-4."
 
 # Only after reviewing a deliberate change to the data, rubric, or judge.
 update-baselines: eval-demo
