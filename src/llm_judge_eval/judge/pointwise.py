@@ -58,7 +58,11 @@ class PointwiseJudge(Judge[PointwiseSample, PointwiseJudgment]):
                     self._ask(
                         prompts,
                         self._parse,
-                        metadata={"sample_id": sample.sample_id, "trial": trial},
+                        metadata={
+                            "sample_id": sample.sample_id,
+                            "content_hash": sample.content_hash(),
+                            "trial": trial,
+                        },
                         calls=calls,
                     )
                 )

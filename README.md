@@ -5,7 +5,9 @@
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-Check an LLM judge against human labels, correct its confidence, and block pull requests that make it worse.
+Check an LLM judge against human votes, correct its confidence, and block pull requests that make it worse.
+
+Tested on 1,814 pairs of chat answers that real people voted on, with GPT-4 as the judge. **GPT-4 agreed with a person 67% of the time. Two people agreed with each other just as often.**
 
 ## The problem
 
@@ -15,13 +17,13 @@ Now every release depends on the judge, and the judge can be wrong too:
 
 | What goes wrong | Example | What it costs you |
 | :--- | :--- | :--- |
-| Its confidence is off | It gives a 34% chance of passing to an answer that people accept | Good answers are rejected, or bad ones ship |
-| It prefers a position | It picks whichever answer it reads first | An A/B test measures the order, not the quality |
+| Its confidence is off | It is sure about answers that people are split on | Good answers are rejected, or bad ones ship |
+| It depends on the order | It picks a different winner when the two answers swap places | An A/B test measures the order, not the quality |
 | It prefers long answers | Extra words raise the score | You reward padding |
-| It is inconsistent | The same answer gets a 3, then a 4 | Results move when nothing changed |
-| Small samples are noisy | Accuracy drops by two answers out of 60 | Builds fail at random, or people learn to ignore them |
+| It is weak on some topics | It is fine on science questions and poor on code | One overall score hides the weak spot |
+| People disagree too | Three voters, three opinions | A perfect score is impossible, so you need to know the real ceiling |
 
-**This project answers two questions:** how far can you trust the judge, and did this change really make things worse?
+**This project answers two questions:** how far can you trust the judge, and did this change really make it worse?
 
 ## How it works
 
@@ -29,13 +31,13 @@ The dataset, rubric, config, and baseline all live in Git, so every change to th
 
 ```mermaid
 flowchart TB
-    dataset["Dataset<br/>answers with human labels"] --> judge
+    dataset["Dataset<br/>answers with human votes"] --> judge
     rubric["Rubric<br/>prompt and criteria"] --> judge
     config["Config<br/>model and limits"] --> judge
     judge["Judge<br/>scores one answer or compares two"]
-    judge <-->|"prompt, JSON reply"| provider["Provider<br/>offline judge or OpenAI-compatible API"]
+    judge <-->|"prompt, JSON reply"| provider["Provider<br/>recorded GPT-4 or a live API"]
     judge --> calibration["Calibration<br/>corrects pass probabilities"]
-    judge --> bias["Bias audit<br/>position, length, consistency"]
+    judge --> bias["Audit<br/>order, length, topic, human ceiling"]
     calibration --> report["Report<br/>JSON and Markdown"]
     bias --> report
     report --> gate{"Quality gate"}
@@ -44,68 +46,87 @@ flowchart TB
     gate -->|"fail"| block["Build fails"]
 ```
 
-1. **Judge.** The judge sees the question, the reference context, and the answer. It never sees the human label. In *pointwise* mode it scores one answer, several times if you ask. In *pairwise* mode it compares two answers in both orders; if the verdict changes with the order, the result is a tie.
-2. **Calibrate** (pointwise only). A small model learns how the judge's probabilities relate to human decisions. Each answer is corrected by a model that was not trained on it, so the reported improvement is not inflated.
-3. **Audit.** The report shows how often the verdict flips with the order, whether length raises the score at the same human rating, and how often repeated trials agree.
+1. **Judge.** The judge sees the question and the answers. It never sees the votes or which model wrote what. In *pairwise* mode it compares two answers in both orders; if the verdict changes with the order, the result is a tie. In *pointwise* mode it rates one answer.
+2. **Calibrate** (pointwise only). A small model learns how the judge's probabilities relate to human decisions. Each answer is corrected by a model that never saw that question, so the reported improvement is not inflated.
+3. **Audit.** The report shows how often the verdict flips with the order, whether length sways the judge, how it does on each topic, and how often people agree with each other.
 4. **Gate.** The run is compared with fixed limits and with the last accepted run. A drop fails the build when it is larger than the allowed amount and a paired statistical test confirms it.
 
 ## Quick start
 
-You need Python 3.12+, `make`, and [`uv`](https://docs.astral.sh/uv/). The default judge runs offline, so there is no API key and no cost.
+You need Python 3.12+, `make`, and [`uv`](https://docs.astral.sh/uv/). The repository replays GPT-4's saved verdicts, so you need no API key and pay nothing.
 
 ```bash
 git clone https://github.com/owerre/llm-judge-eval.git
 cd llm-judge-eval
 make install
-make eval-demo   # evaluate, calibrate, and audit; writes artifacts/demo/report.md
-make ci-gate     # compare with the committed baselines, as CI does
+make eval-demo      # evaluate GPT-4 against people; writes artifacts/*/report.md
+make ci-gate        # compare with the committed baselines, as CI does
+make blocked-demo   # swap in a worse judge and watch the gate block it
 ```
 
-## Example results
+## Results
 
-These come from `make ci-gate` on the 60 bundled pointwise examples. **The data is synthetic and the judge is a simple offline program that counts shared words, not an LLM.** The numbers show that the tool works. They say nothing about how good a real LLM judge is.
+The data is [MT-Bench](https://huggingface.co/datasets/lmsys/mt_bench_human_judgments): 80 questions with follow-ups, answers from six chat models, votes from 65 people, and GPT-4's verdicts on the same pairs. See [`datasets/mt_bench/`](datasets/mt_bench) for what was changed.
 
-| Metric | Raw judge | After calibration |
-| :--- | ---: | ---: |
-| Accuracy against human labels | 0.8500 | **0.9000** |
-| Brier score (lower is better) | 0.1395 | **0.0773** |
-| Expected calibration error (lower is better) | 0.2067 | **0.0515** |
+### Can GPT-4 replace the voters?
 
-| Other measurements | Value |
+On average, yes. It agrees with a person as often as another person does.
+
+| Agreement on the 961 pairs with two or more votes | |
 | :--- | ---: |
-| Accuracy, 95% interval | 0.8167 to 0.9667 |
-| Cohen's kappa, 95% interval | 0.7982 (0.6373 to 0.9330) |
-| Precision / recall / F1 | 0.9375 / 0.8824 / 0.9091 |
-| Spearman correlation with human scores | 0.7365 |
-| Length effect at the same human score | +0.4268 (p = 0.0007) |
-| Two trials agree after rounding | 0.9167 |
+| Two people with each other | 67.2% |
+| GPT-4 with one person | 67.0% |
 
-What the tool found:
+Compared with the most common vote on all 1,814 pairs:
 
-- **The judge was too strict.** Answer `pw-024` was accepted by the human label, but the raw judge gave it a 34% chance of passing. After calibration it gets 91%.
-- **The judge prefers long answers.** Part of this is set in the config to test the audit (`MOCK_VERBOSITY_BIAS`). The rest comes from counting shared words, because longer answers contain more of them.
-- **Bad inputs are rejected.** The tests replace every answer with `"xxxx"` and rewrite the rubrics in several ways. The gate fails each time.
+| Judge | Accuracy | Cohen's kappa |
+| :--- | ---: | ---: |
+| GPT-4 | **67.2%** (64.1 to 70.0) | **0.505** (0.462 to 0.545) |
+| Rule: the longer answer wins | 47.9% | 0.200 |
+
+### Where can it not?
+
+- **When people are split.** GPT-4 matches the vote on 82% of pairs where every voter agreed, and on 47% where they did not. Send close calls to a person.
+- **On code and writing.** Kappa is about 0.40 there, compared with 0.55 on science questions.
+- **When the order matters.** GPT-4 changed its verdict on 16% of pairs when the two answers swapped places. Judging one order only would hide this.
+- **When one answer is longer.** At the same human vote, GPT-4 still leans toward the longer answer (partial correlation 0.28).
+
+### Can its confidence be trusted?
+
+Not as it is. Rating single answers by the share of comparisons they win, GPT-4 is too sure of itself. Calibration corrects this without changing how many answers it gets right.
+
+| 941 answers | Raw GPT-4 | After calibration |
+| :--- | ---: | ---: |
+| Expected calibration error (lower is better) | 0.102 | **0.025** |
+| Brier score (lower is better) | 0.141 | **0.128** |
+| Accuracy | 82.7% | 82.7% |
+
+### Does the gate block a worse judge?
+
+Yes. `make blocked-demo` replaces GPT-4 with the rule "the longer answer wins". Accuracy falls by 19 points, the test confirms the drop, and the build fails.
 
 ## Use your own data and model
 
-**1. Add labelled answers.** One JSON object per line. See [`datasets/`](datasets) for the pairwise format.
+**1. Add labelled answers.** One JSON object per line. Give samples about the same question the same `group_id`.
 
 ```json
-{"sample_id": "a-001", "prompt": "Can I get a refund?", "context": "Refunds are allowed within 30 days.", "response": "Yes, within 30 days.", "human_score": 5, "human_pass": true}
+{"sample_id": "a-001", "group_id": "refunds", "prompt": "Can I get a refund?", "response_a": "Yes, within 30 days.", "response_b": "Please contact support.", "human_preference": "A", "votes": {"A": 3, "B": 0, "tie": 0}}
 ```
 
-**2. Write a config.** Start from [`configs/ci_gate.yaml`](configs/ci_gate.yaml) and point it at your dataset, rubric, and model. Settings are in capitals under lowercase section names. Unknown settings are rejected, so a typo cannot silently disable a check.
+`votes` is optional and lets the report show how often people agree. To rate single answers instead, use `response`, `human_score` (1 to 5), and `human_pass`. Add `context` if the judge should check answers against a source; the rubric can include it with `{context}`.
+
+**2. Write a config.** Start from [`configs/pairwise_live.yaml`](configs/pairwise_live.yaml), which runs any model on the 24 `dev` questions of MT-Bench. Settings are in capitals under lowercase section names. Unknown settings are rejected, so a typo cannot silently disable a check.
 
 ```yaml
-RUBRIC_PATH: rubrics/pointwise_faithfulness_v1.yaml
+RUBRIC_PATH: rubrics/pairwise_chat_quality_v1.yaml
 DATASET_PATH: datasets/my_answers.jsonl
 provider:
   TYPE: openai_compat
   BASE_URL: https://api.openai.com/v1
   MODEL: your-model-name
 gates:
-  MIN_ACCURACY: 0.80
-  MAX_ACCURACY_REGRESSION: 0.03
+  MIN_COHENS_KAPPA: 0.45
+  MAX_ACCURACY_REGRESSION: 0.02
 ```
 
 **3. Set the key.** Copy `.env.example` to `.env` and fill in `OPENAI_API_KEY`. Keys are read from the environment and are never written to reports.
@@ -126,21 +147,24 @@ cp artifacts/my-eval/report.json baselines/my_baseline.json
 | Question | Method |
 | :--- | :--- |
 | Does the judge agree with people? | Accuracy, precision, recall, F1, Cohen's kappa (plain and quadratic weighted), Spearman correlation |
+| How well could any judge do? | Agreement between two random voters on the same pair |
 | Can its probabilities be trusted? | Brier score and expected calibration error (ECE) |
-| How are probabilities corrected? | Platt scaling by default, with scikit-learn's L2 regularization. Temperature scaling and isotonic regression are also available. All use stratified k-fold, out-of-fold predictions |
-| How certain are the results? | Bootstrap confidence intervals |
-| Did the verdicts get worse? | Exact McNemar test on which answers were judged correctly |
-| Did the probabilities get worse? | Paired sign-flip permutation test on Brier errors |
-| Does length raise the score? | Partial Spearman correlation, holding the human score constant |
+| How are probabilities corrected? | Isotonic regression, Platt scaling, or temperature scaling, always on questions the correction has not seen |
+| How certain are the results? | Bootstrap intervals that resample whole questions |
+| Did the verdicts get worse? | Permutation test that flips whole questions, or the exact McNemar test when samples are independent |
+| Did the probabilities get worse? | The same permutation test on Brier errors |
+| Does length sway the judge? | Partial Spearman correlation, holding the human label constant |
 
 ## Design choices
 
 | Choice | Reason |
 | :--- | :--- |
-| The offline judge never approves a rubric change | It cannot read a rubric, so its score proves nothing about one. Test the new rubric with a real model first, then run `make update-baselines` |
+| Statistics work on questions, not samples | 1,814 pairs come from only 80 questions. Treating them as independent makes the intervals too narrow and turns noise into failures |
+| Recorded verdicts are tied to the text | Each one stores a hash of the question and answers. If the text changes, the verdict is refused |
+| Recorded verdicts cannot approve a new rubric | GPT-4 gave them for MT-Bench's own prompt, not for the rubrics here. Test a new rubric with a live model |
+| No reply counts as more certain than 99% | GPT-4 rates 18% of the answers at exactly 0% or 100%. Taken literally, those answers decided the whole fit and made Platt scaling worse than no correction |
 | The gate refuses to compare different data | The report stores a hash of all text and labels. An edited dataset needs a new baseline |
 | A drop fails if its test cannot run | Missing evidence is not treated as good news |
-| Unanswered samples are left out of the metrics but still reported | They count toward `MAX_PARSE_ERROR_RATE`, and count as wrong when compared with the baseline |
 | Any OpenAI-compatible API works | The provider is a small interface over HTTP, so there is no vendor SDK to install |
 
 ## Project structure
@@ -154,15 +178,16 @@ llm-judge-eval/
 │   ├── schemas.py        # Data models for samples, judgments, and reports
 │   ├── datasets.py       # JSONL loading
 │   ├── rubrics.py        # Rubric loading and prompt rendering
-│   ├── providers/        # Offline judge and OpenAI-compatible API
+│   ├── providers/        # Recorded verdicts, OpenAI-compatible API, offline test judge
 │   ├── judge/            # PointwiseJudge, PairwiseJudge, reply parsing
-│   ├── stats/            # Metrics, calibrators, bias checks, significance tests
+│   ├── stats/            # Metrics, human ceiling, calibration, bias, significance
 │   ├── ci/               # QualityGate and the comparison with the baseline
 │   └── reporting/        # JSON and Markdown reports
 ├── configs/              # Evaluation settings and limits
-├── datasets/             # 60 pointwise and 40 pairwise synthetic examples
+├── datasets/mt_bench/    # Human votes and recorded GPT-4 verdicts
 ├── rubrics/              # Judge prompts and scoring criteria
 ├── baselines/            # Last accepted reports
+├── scripts/              # Rebuilds the dataset from its public source
 └── tests/                # Unit, integration, and end-to-end tests
 ```
 
@@ -170,11 +195,13 @@ To add a calibration method, subclass `ScoreCalibrator`. To add a model API, imp
 
 ## Limitations
 
-- **No real-model results yet.** Everything above uses the offline judge. The next step is a run with a real LLM on a public dataset labelled by people.
-- **The bundled labels are synthetic.** They were written with the examples, not collected from annotators.
-- **Small datasets hide small drops.** McNemar's test needs at least six changed verdicts, all in the same direction, to reach p < 0.05. With 60 examples that is a 10-point drop; smaller ones pass unless they cross a fixed limit. Set `REQUIRE_SIGNIFICANT_REGRESSION: false` to block every drop beyond the allowed amount.
-- **The pairwise examples are easy.** The offline judge gets all 40 right, so they test the code rather than the judge.
-- **Requests run one at a time.** Large datasets on a real API will be slow.
+- **The verdicts are from 2023.** They cover an early GPT-4 and models of that time. Newer judges and closer answers may behave differently, so measure your own.
+- **CI replays saved verdicts.** It catches changes to the data, code, limits, and rubrics. It does not notice when a live model changes; schedule a live run for that.
+- **Ratings of single answers are derived.** People compared answers and did not score them. An answer passes when it won at least half of its comparisons, so a pass means "better than these other models", not "correct".
+- **Which position GPT-4 prefers is unknown.** The source records that the verdict changed with the order, but not which answer won each time. Live runs report it.
+- **Topic results are rough.** Each topic has only ten questions.
+- **P-values for length treat pairs as independent.** Read the size of the correlation, not its p-value.
+- **Requests run one at a time.** A live run on all 1,814 pairs makes 3,628 calls and will be slow.
 
 ## Development
 
@@ -188,4 +215,4 @@ GitHub Actions runs the same checks and both gates on every pull request, and ad
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+The code is MIT; see [LICENSE](LICENSE). The files in [`datasets/mt_bench/`](datasets/mt_bench) are adapted from MT-Bench by Zheng et al. and stay under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

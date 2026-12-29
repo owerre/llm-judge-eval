@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from llm_judge_eval.schemas import CalibrationMethod, EvalMode
 
@@ -16,7 +16,7 @@ class ProviderConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    type: Literal["mock", "openai_compat"] = "mock"
+    type: Literal["mock", "recorded", "openai_compat"] = "mock"
     model: str = "mock-judge-v1"
     base_url: str = "https://api.openai.com/v1"
     api_key_env: str = "OPENAI_API_KEY"
@@ -27,6 +27,8 @@ class ProviderConfig(BaseModel):
     rate_limit_rps: float = Field(default=20.0, gt=0.0)
     input_cost_per_1k_usd: float = Field(default=0.0025, ge=0.0)
     output_cost_per_1k_usd: float = Field(default=0.01, ge=0.0)
+    # Saved verdicts to replay (used only when type == "recorded")
+    verdicts_path: str = ""
     # Deterministic simulation controls (used only when type == "mock")
     seed: int = 42
     mock_noise_std: float = Field(default=0.18, ge=0.0)
@@ -75,8 +77,9 @@ class EvalConfig(BaseModel):
 
     run_name: str = "default-eval"
     mode: EvalMode = "pointwise"
-    rubric_path: str = "rubrics/pointwise_faithfulness_v1.yaml"
-    dataset_path: str = "datasets/pointwise_qa_human_labels.jsonl"
+    rubric_path: str = "rubrics/pointwise_chat_quality_v1.yaml"
+    dataset_path: str = "datasets/mt_bench/pointwise.jsonl"
+    split: str | None = Field(default=None, description="Judge only this split of the dataset")
     consistency_trials: int = Field(default=2, ge=1, le=10)
     check_position_swap: bool = True
     max_parse_errors: int = Field(default=5, ge=0)
@@ -85,6 +88,19 @@ class EvalConfig(BaseModel):
     gates: GateThresholds = Field(default_factory=GateThresholds)
     log_level: str = "INFO"
     log_json: bool = False
+
+    @model_validator(mode="after")
+    def _recorded_verdicts_are_read_once(self) -> EvalConfig:
+        """Replaying one saved verdict twice would look like perfect consistency."""
+        if self.provider.type != "recorded":
+            return self
+        if not self.provider.verdicts_path:
+            raise ValueError("provider.verdicts_path is required when provider.type is 'recorded'")
+        if self.mode == "pairwise" and self.check_position_swap:
+            raise ValueError("check_position_swap must be false with recorded verdicts")
+        if self.mode == "pointwise" and self.consistency_trials != 1:
+            raise ValueError("consistency_trials must be 1 with recorded verdicts")
+        return self
 
 
 def _lowercase_keys(node: Any, section: str = "") -> Any:

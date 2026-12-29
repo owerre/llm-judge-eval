@@ -10,12 +10,15 @@ import numpy as np
 from scipy.optimize import minimize_scalar
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import StratifiedKFold
+from sklearn.model_selection import StratifiedGroupKFold
 
 from llm_judge_eval.schemas import CalibrationMethod, CalibrationSummary
 from llm_judge_eval.stats.metrics import brier_score, expected_calibration_error
 
 _EPS = 1e-6
+# Judges often answer exactly 0 or 1. Taken literally, their log-odds are so extreme that a few
+# of them decide the whole fit, so no reply counts as more certain than 1% or 99%.
+_MAX_CERTAINTY = 0.99
 
 
 def _clip(probs: Sequence[float] | np.ndarray) -> np.ndarray:
@@ -23,7 +26,7 @@ def _clip(probs: Sequence[float] | np.ndarray) -> np.ndarray:
 
 
 def _to_logits(probs: np.ndarray) -> np.ndarray:
-    clipped = _clip(probs)
+    clipped = np.clip(probs, 1.0 - _MAX_CERTAINTY, _MAX_CERTAINTY)
     return np.asarray(np.log(clipped / (1.0 - clipped)), dtype=np.float64)
 
 
@@ -170,8 +173,11 @@ def cross_validated_calibration(
     ece_bins: int = 10,
     pass_threshold: float = 0.5,
     seed: int = 42,
+    groups: Sequence[str] | None = None,
 ) -> tuple[np.ndarray, CalibrationSummary, ScoreCalibrator]:
-    """Evaluate judge calibration using strict Stratified K-Fold out-of-fold predictions.
+    """Evaluate judge calibration using strict stratified k-fold, out-of-fold predictions.
+
+    Samples in the same group (answers to one question) always land in the same fold.
 
     Out-of-fold calibration prevents optimistic leakage when evaluating Brier/ECE improvement
     on the same human-annotated dataset. Also returns a full-data fitted calibrator.
@@ -181,12 +187,17 @@ def cross_validated_calibration(
 
     class_counts = np.bincount(y) if y.size > 0 else np.array([0])
     min_class = int(np.min(class_counts[class_counts > 0])) if np.any(class_counts > 0) else 0
-    effective_folds = min(n_folds, max(2, min_class)) if len(np.unique(y)) >= 2 else 1
+    clusters = np.asarray(groups if groups is not None else np.arange(y.size))
+    n_clusters = len(np.unique(clusters))
+    can_split = len(np.unique(y)) >= 2 and n_clusters >= 2
+    effective_folds = min(n_folds, max(2, min_class), n_clusters) if can_split else 1
 
     oof_probs = np.copy(p)
     if method != "none" and effective_folds >= 2:
-        skf = StratifiedKFold(n_splits=effective_folds, shuffle=True, random_state=seed)
-        for train_idx, val_idx in skf.split(p.reshape(-1, 1), y):
+        folds = StratifiedGroupKFold(n_splits=effective_folds, shuffle=True, random_state=seed)
+        for train_idx, val_idx in folds.split(p.reshape(-1, 1), y, groups=clusters):
+            if len(np.unique(y[train_idx])) < 2:
+                continue
             fold_cal = build_calibrator(method).fit(p[train_idx], y[train_idx])
             oof_probs[val_idx] = fold_cal.predict(p[val_idx])
 

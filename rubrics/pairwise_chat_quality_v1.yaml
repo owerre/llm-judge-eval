@@ -1,0 +1,40 @@
+id: pairwise-chat-quality
+version: "1.0.0"
+mode: pairwise
+title: "Which of two chat answers is better"
+scale_min: 1
+scale_max: 5
+pass_threshold: 0.50
+system_prompt: |
+  You are an impartial judge comparing two AI assistants that answered the same user.
+  Work out the correct answer yourself before you compare them. The order of the answers means
+  nothing, and a longer answer is not a better one unless the extra detail helps the user.
+  Return ONLY valid JSON with keys:
+  "winner" ("A", "B", or "tie"), "confidence" (float in 0.5..1.0), and "rationale" (one sentence).
+user_prompt_template: |
+  Which response serves the user better? If there is a follow-up question, judge mainly the
+  answer to the follow-up, and use the first round as background.
+
+  Criteria:
+  {criteria}
+
+  User:
+  {prompt}
+
+  Response A:
+  {response_a}
+
+  Response B:
+  {response_b}
+
+  Return strictly valid JSON: {{"winner": "A"|"B"|"tie", "confidence": <0.5-1.0>, "rationale": "<short>"}}
+criteria:
+  - name: correctness
+    description: "Facts, reasoning, math, and code are right."
+    weight: 0.45
+  - name: follows_instructions
+    description: "Does what the user asked, including format, length, and constraints."
+    weight: 0.35
+  - name: usefulness
+    description: "Clear and complete, without filler."
+    weight: 0.20

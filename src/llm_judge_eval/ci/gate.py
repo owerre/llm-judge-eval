@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from llm_judge_eval.ci.regression import PairedComparison
 from llm_judge_eval.config import GateThresholds
+from llm_judge_eval.providers import RUBRIC_BLIND_PROVIDERS
 from llm_judge_eval.schemas import (
     EvaluationReport,
     GateDecision,
@@ -27,8 +28,7 @@ class QualityGate:
         if baseline is not None:
             comparable = self._comparability_check(candidate, baseline)
             checks.append(comparable)
-            # The offline judge cannot read a rubric, so it says nothing about a rubric change.
-            if candidate.simulated_telemetry:
+            if candidate.provider_name in RUBRIC_BLIND_PROVIDERS:
                 checks.append(self._offline_rubric_check(candidate, baseline))
             if comparable.passed:
                 comparison = PairedComparison(
@@ -102,8 +102,8 @@ class QualityGate:
         """Fail a drop beyond its limit, if the matching paired test confirms it when required."""
         limits, new, old = self._limits, candidate.metrics, baseline.metrics
         required = limits.require_significant_regression
-        verdicts_worse = not required or comparison.confirms_regression("mcnemar_exact")
-        probabilities_worse = not required or comparison.confirms_regression("paired_permutation")
+        verdicts_worse = not required or comparison.confirms_worse_verdicts
+        probabilities_worse = not required or comparison.confirms_worse_probabilities
 
         checks = [
             self._drop_check(
@@ -177,7 +177,7 @@ class QualityGate:
                 "Rubric matches the baseline"
                 if same
                 else "The rubric changed: evaluate it with a live judge, then update "
-                "the baseline. The offline judge cannot assess rubric changes."
+                "the baseline. Recorded and offline judges never read the rubric."
             ),
         )
 

@@ -73,6 +73,7 @@ class Judge[
                         retryable=False,
                     ) from exc
                 judgment = self._unscored(sample, str(exc))
+            judgment.group_id = sample.group_id
             judgment.usage = UsageStats.total(calls)
             judgments.append(judgment)
 

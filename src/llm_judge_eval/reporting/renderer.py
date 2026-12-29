@@ -20,6 +20,45 @@ def _fmt_opt(value: float | None, fmt: str = ".4f") -> str:
     return "n/a" if value is None else format(value, fmt)
 
 
+def _reference_section(report: EvaluationReport) -> list[str]:
+    r, m = report.reference, report.metrics
+    assert r is not None
+    return [
+        "## Is that good? Points of comparison",
+        "",
+        "| Comparison | Value |",
+        "| :--- | ---: |",
+        f"| Two people agree with each other (n={r.n_multi_vote_pairs} pairs with 2+ votes) | "
+        f"{_fmt_opt(r.voter_voter_agreement)} |",
+        f"| The judge agrees with one person, same pairs | {_fmt_opt(r.judge_voter_agreement)} |",
+        f"| Pairs where every voter agreed | {_fmt_opt(r.unanimous_rate)} |",
+        f"| Always pick the longer answer: accuracy (judge: {m.accuracy:.4f}) | "
+        f"{r.longer_answer_accuracy:.4f} |",
+        f"| Always pick the longer answer: kappa (judge: {m.cohens_kappa:.4f}) | "
+        f"{r.longer_answer_kappa:.4f} |",
+        "",
+    ]
+
+
+def _slices_section(report: EvaluationReport) -> list[str]:
+    return [
+        "## Where the judge can be trusted",
+        "",
+        "| Slice | Samples | Accuracy | Cohen's Kappa |",
+        "| :--- | ---: | ---: | ---: |",
+        *(
+            f"| {s.dimension}: {s.value} | {s.n_samples} | {s.accuracy:.4f} | "
+            f"{s.cohens_kappa:.4f} |"
+            for s in report.slices
+        ),
+        "",
+    ]
+
+
+def _fmt_p(value: float | None) -> str:
+    return "n/a" if value is None else "p < 0.0001" if value < 1e-4 else f"p = {value:.4f}"
+
+
 def render_markdown_report(
     report: EvaluationReport,
     gate: GateDecision | None = None,
@@ -27,7 +66,15 @@ def render_markdown_report(
     """Render a concise, structured Markdown report suitable for PR comments or Step Summaries."""
     m = report.metrics
     u = report.usage
-    sim_tag = " *(simulated offline telemetry)*" if report.simulated_telemetry else ""
+    if report.provider_name == "recorded":
+        telemetry = "none, these verdicts were recorded earlier and the rubric was not used"
+    else:
+        telemetry = (
+            f"`{u.total_tokens:,}` tokens | `{u.latency_ms:.1f}` ms total | "
+            f"`${u.estimated_cost_usd:.4f}` est. USD"
+        )
+        if report.simulated_telemetry:
+            telemetry += " *(simulated offline telemetry)*"
     lines: list[str] = [
         f"# LLM-as-a-Judge Evaluation Report — `{report.run_name}`",
         "",
@@ -35,8 +82,7 @@ def render_markdown_report(
         f"`{report.provider_name}` (`{report.model_name}`)",
         f"- **Rubric:** `{report.rubric_id}` (`v{report.rubric_version}`) | "
         f"**Samples:** `{m.n_samples}` (parse errors: `{report.parse_errors}`)",
-        f"- **Telemetry:** `{u.total_tokens:,}` tokens | `{u.latency_ms:.1f}` ms total | "
-        f"`${u.estimated_cost_usd:.4f}` est. USD{sim_tag}",
+        f"- **Telemetry:** {telemetry}",
         "",
     ]
 
@@ -76,7 +122,7 @@ def render_markdown_report(
 
     acc_ci = f"[{m.accuracy_ci.lower:.4f}, {m.accuracy_ci.upper:.4f}]" if m.accuracy_ci else "n/a"
     kap_ci = f"[{m.kappa_ci.lower:.4f}, {m.kappa_ci.upper:.4f}]" if m.kappa_ci else "n/a"
-    spearman_str = f"{_fmt_opt(m.spearman_rho)} ({_fmt_opt(m.spearman_p_value, '.4g')})"
+    spearman_str = f"{_fmt_opt(m.spearman_rho)} ({_fmt_p(m.spearman_p_value)})"
 
     lines.extend(
         [
@@ -96,6 +142,11 @@ def render_markdown_report(
             "",
         ]
     )
+
+    if report.reference is not None:
+        lines.extend(_reference_section(report))
+    if report.slices:
+        lines.extend(_slices_section(report))
 
     if report.calibration is not None:
         cal = report.calibration
@@ -123,7 +174,7 @@ def render_markdown_report(
     flip_val = _fmt_opt(b.position_flip_rate)
     err_rho = _fmt_opt(b.verbosity_error_spearman)
     if b.verbosity_error_p_value is not None:
-        err_rho += f" (p={b.verbosity_error_p_value:.4f})"
+        err_rho += f" ({_fmt_p(b.verbosity_error_p_value)})"
     exact_match = _fmt_opt(b.consistency_exact_match)
     lines.extend(
         [

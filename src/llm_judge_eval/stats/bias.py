@@ -120,16 +120,17 @@ def compute_pairwise_bias(
         # Count picks of slot 1 (A in AB, B-mapped in BA)
         slot1_picks = 0
         total_slots = 0
-        for j in checked:
+        # A recorded verdict says whether the order mattered, but not which slot was picked.
+        for j in (j for j in checked if j.preference_ba_mapped is not None):
             if j.preference_ab != "tie":
                 total_slots += 1
                 if j.preference_ab == "A":
                     slot1_picks += 1
-            if j.preference_ba_mapped is not None and j.preference_ba_mapped != "tie":
+            if j.preference_ba_mapped != "tie":
                 total_slots += 1
                 if j.preference_ba_mapped == "B":
                     slot1_picks += 1
-        first_slot_rate = round(slot1_picks / total_slots, 4) if total_slots > 0 else 0.5
+        first_slot_rate = round(slot1_picks / total_slots, 4) if total_slots > 0 else None
 
     len_diffs: list[float] = []
     pref_num: list[float] = []

@@ -19,7 +19,7 @@ from llm_judge_eval.schemas import EvaluationReport, GateDecision
 
 app = typer.Typer(
     name="llm-judge-eval",
-    help="Calibrated LLM-as-a-Judge & CI Evaluation Harness.",
+    help="Check an LLM judge against human votes, and block changes that make it worse.",
     no_args_is_help=True,
 )
 console = Console()
@@ -44,8 +44,12 @@ def _print_summary(report: EvaluationReport, gate: GateDecision | None = None) -
             f"Calibration ({report.calibration.method}) ECE Delta",
             f"{report.calibration.ece_improvement:+.4f}",
         )
-    table.add_row("Total Tokens", f"{report.usage.total_tokens:,}")
-    table.add_row("Estimated Cost (USD)", f"${report.usage.estimated_cost_usd:.4f}")
+    if report.reference is not None:
+        longer = report.reference.longer_answer_kappa
+        table.add_row("Kappa of always picking the longer answer", f"{longer:.4f}")
+    if report.provider_name != "recorded":
+        table.add_row("Total Tokens", f"{report.usage.total_tokens:,}")
+        table.add_row("Estimated Cost (USD)", f"${report.usage.estimated_cost_usd:.4f}")
     console.print(table)
 
     if gate is not None:
@@ -100,9 +104,7 @@ def ci_gate(
 def compare(
     baseline: Path = typer.Option(..., "--baseline", "-b", help="Baseline report.json path."),
     candidate: Path = typer.Option(..., "--candidate", "-n", help="Candidate report.json path."),
-    config: Path = typer.Option(
-        Path("configs/ci_gate.yaml"), "--config", "-c", help="Config holding gate thresholds."
-    ),
+    config: Path = typer.Option(..., "--config", "-c", help="Config holding gate thresholds."),
     output_dir: Path = typer.Option(
         Path("artifacts/compare"), "--output-dir", "-o", help="Output directory for comparison."
     ),

@@ -20,10 +20,15 @@ from llm_judge_eval.schemas import (
 _INVERTED: dict[PairwisePreference, PairwisePreference] = {"A": "B", "B": "A", "tie": "tie"}
 
 
+def _mean_confidence(first: float | None, second: float | None) -> float | None:
+    return None if first is None or second is None else (first + second) / 2.0
+
+
 class _Verdict(NamedTuple):
     winner: PairwisePreference
-    confidence: float
+    confidence: float | None
     rationale: str
+    position_consistent: bool | None
 
 
 class PairwiseJudge(Judge[PairwiseSample, PairwiseJudgment]):
@@ -49,14 +54,15 @@ class PairwiseJudge(Judge[PairwiseSample, PairwiseJudgment]):
         original = self._judge_order(sample, calls, swap=False)
         final, confidence = original.winner, original.confidence
         swapped_winner: PairwisePreference | None = None
-        consistent: bool | None = None
+        # Without a swap here, a recorded judge may still know whether its own swap agreed.
+        consistent = original.position_consistent
 
         if self._check_position_swap:
             swapped = self._judge_order(sample, calls, swap=True)
             swapped_winner = _INVERTED[swapped.winner]
             consistent = original.winner == swapped_winner
             if consistent:
-                confidence = (original.confidence + swapped.confidence) / 2.0
+                confidence = _mean_confidence(original.confidence, swapped.confidence)
             else:
                 final, confidence = "tie", 0.5
 
@@ -65,7 +71,7 @@ class PairwiseJudge(Judge[PairwiseSample, PairwiseJudgment]):
             preference_ab=original.winner,
             preference_ba_mapped=swapped_winner,
             final_preference=final,
-            confidence=round(confidence, 4),
+            confidence=None if confidence is None else round(confidence, 4),
             position_consistent=consistent,
             human_preference=sample.human_preference,
             is_correct=final == sample.human_preference,
@@ -77,7 +83,6 @@ class PairwiseJudge(Judge[PairwiseSample, PairwiseJudgment]):
             sample_id=sample.sample_id,
             preference_ab="tie",
             final_preference="tie",
-            confidence=0.5,
             human_preference=sample.human_preference,
             is_correct=False,
             scored=False,
@@ -90,14 +95,20 @@ class PairwiseJudge(Judge[PairwiseSample, PairwiseJudgment]):
         return self._ask(
             render_pairwise_prompt(self._rubric, sample, swap=swap),
             self._parse,
-            metadata={"sample_id": sample.sample_id, "swap": swap},
+            metadata={
+                "sample_id": sample.sample_id,
+                "content_hash": sample.content_hash(),
+                "swap": swap,
+            },
             calls=calls,
         )
 
     @staticmethod
     def _parse(reply: dict[str, Any]) -> _Verdict:
+        confidence, consistent = reply.get("confidence"), reply.get("position_consistent")
         return _Verdict(
             parse_preference(reply.get("winner")),
-            parse_numeric_score(reply.get("confidence", 0.5), 0, 1),
+            None if confidence is None else parse_numeric_score(confidence, 0, 1),
             str(reply.get("rationale", "")),
+            consistent if isinstance(consistent, bool) else None,
         )

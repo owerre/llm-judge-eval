@@ -1,8 +1,8 @@
-RUN_NAME: pointwise-calibrated-eval
+RUN_NAME: fixture-run
 MODE: pointwise
-RUBRIC_PATH: rubrics/pointwise_faithfulness_v1.yaml
-DATASET_PATH: datasets/pointwise_qa_human_labels.jsonl
-CONSISTENCY_TRIALS: 3
+RUBRIC_PATH: rubrics/pointwise.yaml
+DATASET_PATH: datasets/pointwise.jsonl
+CONSISTENCY_TRIALS: 2
 MAX_PARSE_ERRORS: 3
 provider:
   TYPE: mock
@@ -33,4 +33,4 @@ gates:
   SIGNIFICANCE_ALPHA: 0.05
   REQUIRE_SIGNIFICANT_REGRESSION: true
 LOG_LEVEL: INFO
-LOG_JSON: false
+LOG_JSON: true

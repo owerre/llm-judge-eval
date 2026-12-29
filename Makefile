@@ -1,4 +1,4 @@
-.PHONY: install lint format typecheck test test-cov eval-demo ci-gate update-baselines check clean
+.PHONY: install lint format typecheck test test-cov eval-demo ci-gate blocked-demo update-baselines data check clean
 
 VENV := .venv/bin
 
@@ -6,13 +6,13 @@ install:
 	uv sync --locked --extra dev
 
 lint:
-	$(VENV)/ruff check src tests
+	$(VENV)/ruff check src tests scripts
 
 format:
-	$(VENV)/ruff format src tests
+	$(VENV)/ruff format src tests scripts
 
 typecheck:
-	$(VENV)/mypy src
+	$(VENV)/mypy
 
 test:
 	$(VENV)/pytest
@@ -21,18 +21,25 @@ test-cov:
 	$(VENV)/pytest --cov=llm_judge_eval --cov-report=term-missing
 
 eval-demo:
-	$(VENV)/llm-judge-eval evaluate --config configs/default_eval.yaml --output-dir artifacts/demo
+	$(VENV)/llm-judge-eval evaluate --config configs/pairwise_gpt4.yaml --output-dir artifacts/pairwise
+	$(VENV)/llm-judge-eval evaluate --config configs/pointwise_gpt4.yaml --output-dir artifacts/pointwise
 
 ci-gate:
-	$(VENV)/llm-judge-eval ci-gate --config configs/ci_gate.yaml --baseline baselines/baseline_report.json --output-dir artifacts/ci
-	$(VENV)/llm-judge-eval ci-gate --config configs/pairwise_eval.yaml --baseline baselines/pairwise_baseline_report.json --output-dir artifacts/ci-pairwise
+	$(VENV)/llm-judge-eval ci-gate --config configs/pairwise_gpt4.yaml --baseline baselines/pairwise_gpt4.json --output-dir artifacts/ci-pairwise
+	$(VENV)/llm-judge-eval ci-gate --config configs/pointwise_gpt4.yaml --baseline baselines/pointwise_gpt4.json --output-dir artifacts/ci-pointwise
+
+# Replaces GPT-4 with the rule "the longer answer wins". The gate is expected to block it.
+blocked-demo:
+	! $(VENV)/llm-judge-eval ci-gate --config configs/pairwise_longer_answer.yaml --baseline baselines/pairwise_gpt4.json --output-dir artifacts/blocked
 
 # Only after reviewing a deliberate change to the data, rubric, or judge.
-update-baselines:
-	$(VENV)/llm-judge-eval evaluate --config configs/ci_gate.yaml --output-dir artifacts/baseline
-	$(VENV)/llm-judge-eval evaluate --config configs/pairwise_eval.yaml --output-dir artifacts/baseline-pairwise
-	cp artifacts/baseline/report.json baselines/baseline_report.json
-	cp artifacts/baseline-pairwise/report.json baselines/pairwise_baseline_report.json
+update-baselines: eval-demo
+	cp artifacts/pairwise/report.json baselines/pairwise_gpt4.json
+	cp artifacts/pointwise/report.json baselines/pointwise_gpt4.json
+
+# Downloads MT-Bench from Hugging Face and rebuilds datasets/mt_bench/.
+data:
+	uv run --locked --with pandas --with pyarrow python scripts/build_mt_bench.py
 
 check: lint typecheck test
 

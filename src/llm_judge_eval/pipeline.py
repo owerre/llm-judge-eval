@@ -6,7 +6,7 @@ import hashlib
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -28,12 +28,16 @@ from llm_judge_eval.schemas import (
     PairwiseSample,
     PointwiseJudgment,
     PointwiseSample,
+    ReferencePoints,
+    SliceMetrics,
 )
 from llm_judge_eval.stats import (
     compute_pairwise_bias,
     compute_pairwise_metrics,
     compute_pointwise_bias,
     compute_pointwise_metrics,
+    compute_reference_points,
+    compute_slices,
     cross_validated_calibration,
 )
 
@@ -51,6 +55,8 @@ class _Analysis:
     metrics: ClassificationMetrics
     bias: BiasDiagnostics
     calibration: CalibrationSummary | None = None
+    reference: ReferencePoints | None = None
+    slices: list[SliceMetrics] = field(default_factory=list)
 
 
 class EvaluationPipeline[
@@ -107,6 +113,8 @@ class EvaluationPipeline[
             metrics=analysis.metrics,
             calibration=analysis.calibration,
             bias=analysis.bias,
+            reference=analysis.reference,
+            slices=analysis.slices,
             usage=usage,
             pointwise_results=[j for j in judgments if isinstance(j, PointwiseJudgment)],
             pairwise_results=[j for j in judgments if isinstance(j, PairwiseJudgment)],
@@ -132,7 +140,7 @@ class PointwisePipeline(EvaluationPipeline[PointwiseSample, PointwiseJudgment]):
     mode: ClassVar[EvalMode] = "pointwise"
 
     def _load_samples(self) -> list[PointwiseSample]:
-        return load_pointwise_dataset(self._dataset_path)
+        return load_pointwise_dataset(self._dataset_path, self._config.split)
 
     def _build_judge(self) -> PointwiseJudge:
         return PointwiseJudge(
@@ -158,7 +166,14 @@ class PointwisePipeline(EvaluationPipeline[PointwiseSample, PointwiseJudgment]):
             confidence_level=settings.confidence_level,
             seed=settings.seed,
         )
-        return _Analysis(metrics, compute_pointwise_bias(samples, judgments), calibration)
+        slices = compute_slices(
+            "category",
+            [s.category for s in samples],
+            [str(s.human_pass) for s in samples],
+            [str(j.predicted_pass) for j in judgments],
+        )
+        bias = compute_pointwise_bias(samples, judgments)
+        return _Analysis(metrics, bias, calibration, slices=slices)
 
     def _calibrate(
         self, samples: list[PointwiseSample], judgments: list[PointwiseJudgment]
@@ -174,6 +189,7 @@ class PointwisePipeline(EvaluationPipeline[PointwiseSample, PointwiseJudgment]):
             ece_bins=settings.ece_bins,
             pass_threshold=threshold,
             seed=settings.seed,
+            groups=[s.cluster for s in samples],
         )
         for sample, judgment, probability in zip(samples, judgments, probabilities, strict=True):
             judgment.calibrated_prob = round(float(probability), 4)
@@ -191,7 +207,7 @@ class PairwisePipeline(EvaluationPipeline[PairwiseSample, PairwiseJudgment]):
     mode: ClassVar[EvalMode] = "pairwise"
 
     def _load_samples(self) -> list[PairwiseSample]:
-        return load_pairwise_dataset(self._dataset_path)
+        return load_pairwise_dataset(self._dataset_path, self._config.split)
 
     def _build_judge(self) -> PairwiseJudge:
         return PairwiseJudge(
@@ -213,10 +229,27 @@ class PairwisePipeline(EvaluationPipeline[PairwiseSample, PairwiseJudgment]):
             confidence_level=settings.confidence_level,
             seed=settings.seed,
         )
-        return _Analysis(metrics, compute_pairwise_bias(samples, judgments))
+        truth = [s.human_preference for s in samples]
+        verdicts = [j.final_preference for j in judgments]
+        slices = compute_slices("category", [s.category for s in samples], truth, verdicts)
+        voted = any(s.votes for s in samples)
+        if voted:
+            slices += compute_slices("voters", [_voter_group(s) for s in samples], truth, verdicts)
+        return _Analysis(
+            metrics,
+            compute_pairwise_bias(samples, judgments),
+            reference=compute_reference_points(samples, judgments) if voted else None,
+            slices=slices,
+        )
 
     def _metadata(self) -> dict[str, Any]:
         return {"check_position_swap": self._config.check_position_swap}
+
+
+def _voter_group(sample: PairwiseSample) -> str:
+    if sample.n_votes < 2:
+        return "one vote"
+    return "all agree" if max(sample.votes.values()) == sample.n_votes else "disagree"
 
 
 def run_evaluation(
@@ -227,8 +260,6 @@ def run_evaluation(
 ) -> EvaluationReport:
     """Run the pipeline for `config.mode`. Relative paths are resolved against `base_dir`."""
     pipeline_type = PointwisePipeline if config.mode == "pointwise" else PairwisePipeline
-    return pipeline_type(
-        config,
-        provider if provider is not None else build_provider(config.provider),
-        base_dir if base_dir is not None else Path.cwd(),
-    ).run()
+    root = base_dir if base_dir is not None else Path.cwd()
+    judge = provider if provider is not None else build_provider(config.provider, root)
+    return pipeline_type(config, judge, root).run()

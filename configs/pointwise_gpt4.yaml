@@ -1,0 +1,28 @@
+RUN_NAME: pointwise-gpt4
+MODE: pointwise
+RUBRIC_PATH: rubrics/pointwise_chat_quality_v1.yaml
+DATASET_PATH: datasets/mt_bench/pointwise.jsonl
+CONSISTENCY_TRIALS: 1
+MAX_PARSE_ERRORS: 0
+provider:
+  TYPE: recorded
+  MODEL: gpt-4
+  VERDICTS_PATH: datasets/mt_bench/verdicts/gpt4_pointwise.jsonl
+calibration:
+  METHOD: isotonic
+  N_FOLDS: 5
+  ECE_BINS: 10
+  N_BOOTSTRAP: 1000
+  CONFIDENCE_LEVEL: 0.95
+  SEED: 42
+gates:
+  MIN_ACCURACY: 0.78
+  MIN_COHENS_KAPPA: 0.55
+  MAX_ECE: 0.08
+  MAX_BRIER_SCORE: 0.15
+  MAX_PARSE_ERROR_RATE: 0.00
+  MAX_ACCURACY_REGRESSION: 0.02
+  MAX_KAPPA_REGRESSION: 0.03
+  MAX_ECE_REGRESSION: 0.03
+  SIGNIFICANCE_ALPHA: 0.05
+  REQUIRE_SIGNIFICANT_REGRESSION: true

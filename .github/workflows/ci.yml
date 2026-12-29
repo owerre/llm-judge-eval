@@ -20,10 +20,10 @@ jobs:
         run: uv sync --locked --extra dev
 
       - name: Lint (Ruff)
-        run: .venv/bin/ruff check src tests
+        run: .venv/bin/ruff check src tests scripts
 
       - name: Typecheck (mypy)
-        run: .venv/bin/mypy src
+        run: .venv/bin/mypy
 
       - name: Run tests (Pytest)
         run: .venv/bin/pytest --cov=llm_judge_eval --cov-report=term-missing

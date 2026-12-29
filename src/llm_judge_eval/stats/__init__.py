@@ -10,6 +10,8 @@ from llm_judge_eval.stats.metrics import (
     brier_score,
     compute_pairwise_metrics,
     compute_pointwise_metrics,
+    compute_reference_points,
+    compute_slices,
     expected_calibration_error,
 )
 from llm_judge_eval.stats.significance import (
@@ -27,6 +29,8 @@ __all__ = [
     "compute_pairwise_metrics",
     "compute_pointwise_bias",
     "compute_pointwise_metrics",
+    "compute_reference_points",
+    "compute_slices",
     "cross_validated_calibration",
     "expected_calibration_error",
     "mcnemar_test",

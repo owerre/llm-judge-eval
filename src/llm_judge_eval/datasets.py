@@ -10,7 +10,7 @@ from llm_judge_eval.schemas import PairwiseSample, PointwiseSample
 
 
 def _load_jsonl[SampleT: (PointwiseSample, PairwiseSample)](
-    path: str | Path, sample_type: type[SampleT]
+    path: str | Path, sample_type: type[SampleT], split: str | None
 ) -> list[SampleT]:
     dataset_path = Path(path)
     if not dataset_path.exists():
@@ -34,14 +34,17 @@ def _load_jsonl[SampleT: (PointwiseSample, PairwiseSample)](
             samples[sample.sample_id] = sample
     if not samples:
         raise ValueError(f"Dataset {dataset_path} is empty")
-    return list(samples.values())
+    chosen = [s for s in samples.values() if split is None or s.split == split]
+    if not chosen:
+        raise ValueError(f"Dataset {dataset_path} has no samples in split '{split}'")
+    return chosen
 
 
-def load_pointwise_dataset(path: str | Path) -> list[PointwiseSample]:
-    """Load and validate a pointwise JSONL dataset."""
-    return _load_jsonl(path, PointwiseSample)
+def load_pointwise_dataset(path: str | Path, split: str | None = None) -> list[PointwiseSample]:
+    """Load and validate a pointwise JSONL dataset, or one split of it."""
+    return _load_jsonl(path, PointwiseSample, split)
 
 
-def load_pairwise_dataset(path: str | Path) -> list[PairwiseSample]:
-    """Load and validate a pairwise JSONL dataset."""
-    return _load_jsonl(path, PairwiseSample)
+def load_pairwise_dataset(path: str | Path, split: str | None = None) -> list[PairwiseSample]:
+    """Load and validate a pairwise JSONL dataset, or one split of it."""
+    return _load_jsonl(path, PairwiseSample, split)

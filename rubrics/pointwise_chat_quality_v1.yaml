@@ -1,0 +1,37 @@
+id: pointwise-chat-quality
+version: "1.0.0"
+mode: pointwise
+title: "How good is one chat answer"
+scale_min: 1
+scale_max: 5
+pass_threshold: 0.50
+system_prompt: |
+  You are an impartial judge grading an AI assistant's answer. Work out the correct answer
+  yourself before you grade. A longer answer is not a better one unless the extra detail helps.
+  Return ONLY valid JSON with keys:
+  "score" (float in 1..5), "pass_probability" (float in 0..1, the chance that people would prefer
+  this answer to a typical one), and "rationale" (one sentence).
+user_prompt_template: |
+  Grade the response from {scale_min} to {scale_max}. If there is a follow-up question, judge
+  mainly the answer to the follow-up, and use the first round as background.
+
+  Criteria:
+  {criteria}
+
+  User:
+  {prompt}
+
+  Response:
+  {response}
+
+  Return strictly valid JSON: {{"score": <1-5>, "pass_probability": <0-1>, "rationale": "<short>"}}
+criteria:
+  - name: correctness
+    description: "Facts, reasoning, math, and code are right."
+    weight: 0.45
+  - name: follows_instructions
+    description: "Does what the user asked, including format, length, and constraints."
+    weight: 0.35
+  - name: usefulness
+    description: "Clear and complete, without filler."
+    weight: 0.20

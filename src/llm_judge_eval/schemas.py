@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -42,30 +43,58 @@ class Rubric(BaseModel):
         return self
 
 
-class PointwiseSample(BaseModel):
-    """Human-annotated pointwise evaluation example."""
+def _hash_texts(*texts: str) -> str:
+    return hashlib.sha256("\x1f".join(texts).encode("utf-8")).hexdigest()[:16]
+
+
+class Sample(BaseModel):
+    """What every labelled example has, whichever way it is judged."""
 
     sample_id: str
     prompt: str
     context: str = ""
+    category: str = "general"
+    group_id: str | None = Field(
+        default=None, description="Samples that share a group (one question) are not independent"
+    )
+    split: str | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+    @property
+    def cluster(self) -> str:
+        """The unit that statistics resample: the group, or the sample itself without one."""
+        return self.group_id or self.sample_id
+
+
+class PointwiseSample(Sample):
+    """One response with a human rating."""
+
     response: str
     human_score: int = Field(..., ge=1, le=5)
     human_pass: bool
-    category: str = "general"
-    metadata: dict[str, Any] = Field(default_factory=dict)
+
+    def content_hash(self) -> str:
+        """Identify the text a judge reads, so that a saved verdict is never used for other text."""
+        return _hash_texts(self.prompt, self.context, self.response)
 
 
-class PairwiseSample(BaseModel):
-    """Human-annotated pairwise A/B evaluation example."""
+class PairwiseSample(Sample):
+    """Two responses to the same prompt, and which one people preferred."""
 
-    sample_id: str
-    prompt: str
-    context: str = ""
     response_a: str
     response_b: str
     human_preference: PairwisePreference
-    category: str = "general"
-    metadata: dict[str, Any] = Field(default_factory=dict)
+    votes: dict[PairwisePreference, int] = Field(
+        default_factory=dict, description="How many people chose A, B, or a tie"
+    )
+
+    @property
+    def n_votes(self) -> int:
+        return sum(self.votes.values())
+
+    def content_hash(self) -> str:
+        """Identify the text a judge reads, so that a saved verdict is never used for other text."""
+        return _hash_texts(self.prompt, self.context, self.response_a, self.response_b)
 
 
 class UsageStats(BaseModel):
@@ -93,6 +122,7 @@ class PointwiseJudgment(BaseModel):
     """Structured output of a pointwise judge evaluation."""
 
     sample_id: str
+    group_id: str | None = None
     raw_score: float
     normalized_prob: float = Field(..., ge=0.0, le=1.0)
     calibrated_prob: float | None = Field(default=None, ge=0.0, le=1.0)
@@ -119,10 +149,11 @@ class PairwiseJudgment(BaseModel):
     """Structured output of a pairwise judge evaluation (including optional swapped-order check)."""
 
     sample_id: str
+    group_id: str | None = None
     preference_ab: PairwisePreference
     preference_ba_mapped: PairwisePreference | None = None
     final_preference: PairwisePreference
-    confidence: float = Field(..., ge=0.0, le=1.0)
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     position_consistent: bool | None = None
     human_preference: PairwisePreference | None = None
     is_correct: bool | None = None
@@ -191,6 +222,31 @@ class BiasDiagnostics(BaseModel):
     consistency_n_trials: int = 1
 
 
+class SliceMetrics(BaseModel):
+    """Agreement with people on one part of the dataset."""
+
+    dimension: str
+    value: str
+    n_samples: int
+    accuracy: float
+    cohens_kappa: float
+
+
+class ReferencePoints(BaseModel):
+    """What a pairwise judge should be compared with: other people, and a rule with no model."""
+
+    n_multi_vote_pairs: int
+    unanimous_rate: float | None = None
+    voter_voter_agreement: float | None = Field(
+        default=None, description="Chance that two voters on the same pair agree"
+    )
+    judge_voter_agreement: float | None = Field(
+        default=None, description="Chance that the judge agrees with one voter on the same pairs"
+    )
+    longer_answer_accuracy: float
+    longer_answer_kappa: float
+
+
 class EvaluationReport(BaseModel):
     """Complete machine-readable evaluation artifact."""
 
@@ -211,6 +267,8 @@ class EvaluationReport(BaseModel):
     metrics: ClassificationMetrics
     calibration: CalibrationSummary | None = None
     bias: BiasDiagnostics
+    reference: ReferencePoints | None = None
+    slices: list[SliceMetrics] = Field(default_factory=list)
     usage: UsageStats
     pointwise_results: list[PointwiseJudgment] = Field(default_factory=list)
     pairwise_results: list[PairwiseJudgment] = Field(default_factory=list)

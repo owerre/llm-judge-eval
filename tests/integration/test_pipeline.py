@@ -12,18 +12,19 @@ from llm_judge_eval.pipeline import run_evaluation
 from llm_judge_eval.reporting import load_report, render_markdown_report, write_artifacts
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = REPO_ROOT / "tests" / "fixtures"
 
 
 @pytest.mark.integration
 def test_pointwise_pipeline_end_to_end(tmp_path: Path) -> None:
-    cfg = load_config(REPO_ROOT / "configs/default_eval.yaml")
-    report = run_evaluation(cfg, base_dir=REPO_ROOT)
+    cfg = load_config(FIXTURES / "configs/pointwise.yaml")
+    report = run_evaluation(cfg, base_dir=FIXTURES)
 
     assert report.mode == "pointwise"
     assert report.metrics.n_samples == 60
     assert report.calibration is not None
     assert report.calibration.calibrated_ece <= report.calibration.raw_ece
-    assert report.bias.consistency_n_trials == 3
+    assert report.bias.consistency_n_trials == 2
     assert report.usage.total_tokens > 0
     assert report.usage.estimated_cost_usd > 0.0
 
@@ -37,8 +38,8 @@ def test_pointwise_pipeline_end_to_end(tmp_path: Path) -> None:
 
 @pytest.mark.integration
 def test_pairwise_pipeline_with_position_swap_and_gate() -> None:
-    cfg = load_config(REPO_ROOT / "configs/pairwise_eval.yaml")
-    report = run_evaluation(cfg, base_dir=REPO_ROOT)
+    cfg = load_config(FIXTURES / "configs/pairwise.yaml")
+    report = run_evaluation(cfg, base_dir=FIXTURES)
 
     assert report.mode == "pairwise"
     assert report.metrics.n_samples == 40

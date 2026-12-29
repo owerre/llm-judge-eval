@@ -1,7 +1,7 @@
-RUN_NAME: pairwise-bias-audit
+RUN_NAME: fixture-run
 MODE: pairwise
-RUBRIC_PATH: rubrics/pairwise_helpfulness_v1.yaml
-DATASET_PATH: datasets/pairwise_ab_human_labels.jsonl
+RUBRIC_PATH: rubrics/pairwise.yaml
+DATASET_PATH: datasets/pairwise.jsonl
 CHECK_POSITION_SWAP: true
 MAX_PARSE_ERRORS: 2
 provider:

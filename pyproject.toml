@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "llm-judge-eval"
-version = "0.1.0"
-description = "Calibrated LLM-as-a-Judge evaluation framework, bias diagnostics, and CI regression harness."
+version = "0.2.0"
+description = "Check an LLM judge against human votes, correct its confidence, and block changes that make it worse."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.12"
@@ -65,9 +65,10 @@ warn_unused_configs = true
 disallow_untyped_defs = true
 plugins = ["pydantic.mypy"]
 mypy_path = "src"
+files = ["src", "scripts"]
 
 [[tool.mypy.overrides]]
-module = ["scipy.*", "sklearn.*"]
+module = ["pandas.*", "scipy.*", "sklearn.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

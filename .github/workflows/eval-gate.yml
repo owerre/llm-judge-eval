@@ -20,21 +20,24 @@ jobs:
       - name: Install package
         run: uv sync --locked
 
-      - name: Run Pointwise CI Regression Gate (Offline Reproducible)
+      - name: Pairwise gate (GPT-4 verdicts against human votes)
         run: |
           .venv/bin/llm-judge-eval ci-gate \
-            --config configs/ci_gate.yaml \
-            --baseline baselines/baseline_report.json \
+            --config configs/pairwise_gpt4.yaml \
+            --baseline baselines/pairwise_gpt4.json \
+            --output-dir artifacts/ci-pairwise \
+            --json-logs
+
+      - name: Pointwise gate (GPT-4 ratings against human ratings)
+        run: |
+          .venv/bin/llm-judge-eval ci-gate \
+            --config configs/pointwise_gpt4.yaml \
+            --baseline baselines/pointwise_gpt4.json \
             --output-dir artifacts/ci-pointwise \
             --json-logs
 
-      - name: Run Pairwise Regression Gate and Position-Bias Audit
-        run: |
-          .venv/bin/llm-judge-eval ci-gate \
-            --config configs/pairwise_eval.yaml \
-            --baseline baselines/pairwise_baseline_report.json \
-            --output-dir artifacts/ci-pairwise \
-            --json-logs
+      - name: Check that a worse judge is blocked
+        run: make blocked-demo
 
       - name: Publish Report to GitHub Step Summary
         if: always()

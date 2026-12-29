@@ -10,6 +10,18 @@ from scipy.stats import binomtest
 from llm_judge_eval.schemas import ConfidenceInterval, SignificanceTestResult
 
 
+def _group_members(groups: Sequence[str] | None, n: int) -> list[np.ndarray]:
+    """Row numbers of each group. Without groups, every row is its own group."""
+    if groups is None:
+        return [np.array([i]) for i in range(n)]
+    if len(groups) != n:
+        raise ValueError("groups must have one entry per sample")
+    rows: dict[str, list[int]] = {}
+    for i, group in enumerate(groups):
+        rows.setdefault(group, []).append(i)
+    return [np.asarray(members) for members in rows.values()]
+
+
 def bootstrap_ci(
     y_true: np.ndarray,
     y_pred: np.ndarray,
@@ -18,17 +30,24 @@ def bootstrap_ci(
     n_bootstrap: int = 1000,
     confidence_level: float = 0.95,
     seed: int = 42,
+    groups: Sequence[str] | None = None,
 ) -> ConfidenceInterval:
-    """Compute percentile bootstrap confidence interval for a paired metric."""
+    """Percentile bootstrap interval for a paired metric.
+
+    With `groups`, whole groups are drawn. Answers to one question rise and fall together, so
+    drawing them one by one would make the interval too narrow.
+    """
     n = int(y_true.size)
     if n == 0 or n != int(y_pred.size):
         raise ValueError("y_true and y_pred must be non-empty and have matching lengths")
 
     estimate = float(metric_fn(y_true, y_pred))
+    members = _group_members(groups, n)
     rng = np.random.default_rng(seed)
     samples = np.empty(n_bootstrap, dtype=np.float64)
     for i in range(n_bootstrap):
-        idx = rng.integers(0, n, size=n)
+        drawn = rng.integers(0, len(members), size=len(members))
+        idx = np.concatenate([members[g] for g in drawn])
         samples[i] = float(metric_fn(y_true[idx], y_pred[idx]))
 
     alpha = 1.0 - confidence_level
@@ -85,8 +104,12 @@ def paired_permutation_test(
     n_permutations: int = 5000,
     alpha: float = 0.05,
     seed: int = 42,
+    groups: Sequence[str] | None = None,
 ) -> SignificanceTestResult:
-    """Two-sided paired sign-flip permutation test on per-sample score or error differences."""
+    """Two-sided paired sign-flip permutation test on per-sample score or error differences.
+
+    With `groups`, all differences in one group flip together, because they are not independent.
+    """
     base = np.asarray(baseline_scores, dtype=np.float64)
     cand = np.asarray(candidate_scores, dtype=np.float64)
     if base.size == 0 or base.size != cand.size:
@@ -94,6 +117,7 @@ def paired_permutation_test(
 
     diffs = cand - base
     observed = float(np.mean(diffs))
+    totals = np.array([diffs[rows].sum() for rows in _group_members(groups, diffs.size)])
     if np.allclose(diffs, 0.0):
         return SignificanceTestResult(
             test_name="paired_permutation",
@@ -104,9 +128,10 @@ def paired_permutation_test(
         )
 
     rng = np.random.default_rng(seed)
-    signs = rng.choice([-1.0, 1.0], size=(n_permutations, diffs.size))
-    perm_means = np.mean(signs * diffs, axis=1)
-    p_value = float((np.sum(np.abs(perm_means) >= abs(observed)) + 1) / (n_permutations + 1))
+    signs = rng.choice([-1.0, 1.0], size=(n_permutations, totals.size))
+    permuted = np.abs(signs @ totals) / diffs.size
+    # The tolerance keeps rounding from hiding permutations that equal the observed value.
+    p_value = float((np.sum(permuted >= abs(observed) - 1e-12) + 1) / (n_permutations + 1))
 
     return SignificanceTestResult(
         test_name="paired_permutation",

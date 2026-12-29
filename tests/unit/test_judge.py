@@ -49,7 +49,7 @@ def test_judge_retries_malformed_json_and_parses_fractions() -> None:
                 )
             return JudgeCompletion(content="still not json", usage=UsageStats())
 
-    rubric = load_rubric(REPO_ROOT / "rubrics/pointwise_faithfulness_v1.yaml")
+    rubric = load_rubric(REPO_ROOT / "rubrics/pointwise_chat_quality_v1.yaml")
     judge = PointwiseJudge(FlakyProvider(), rubric, max_retries=1, max_parse_errors=1)
     samples = [
         PointwiseSample(sample_id="s-1", prompt="q", response="r", human_score=4, human_pass=True),

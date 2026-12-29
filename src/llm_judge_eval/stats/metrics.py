@@ -20,6 +20,8 @@ from llm_judge_eval.schemas import (
     PairwiseSample,
     PointwiseJudgment,
     PointwiseSample,
+    ReferencePoints,
+    SliceMetrics,
 )
 from llm_judge_eval.stats.significance import bootstrap_ci
 
@@ -123,6 +125,7 @@ def compute_pointwise_metrics(
     brier = brier_score(y_true_bin, probs)
     ece = expected_calibration_error(y_true_bin, probs, n_bins=ece_bins)
 
+    groups = [s.cluster for s in samples]
     yt_arr = np.asarray(y_true_bin)
     yp_arr = np.asarray(y_pred_bin)
 
@@ -133,6 +136,7 @@ def compute_pointwise_metrics(
         n_bootstrap=n_bootstrap,
         confidence_level=confidence_level,
         seed=seed,
+        groups=groups,
     )
     kappa_ci = bootstrap_ci(
         yt_arr,
@@ -141,6 +145,7 @@ def compute_pointwise_metrics(
         n_bootstrap=n_bootstrap,
         confidence_level=confidence_level,
         seed=seed + 1,
+        groups=groups,
     )
 
     return ClassificationMetrics(
@@ -179,6 +184,7 @@ def compute_pairwise_metrics(
     f1 = float(f1_score(y_true, y_pred, average="macro", zero_division=0))
     kappa = _safe_kappa(y_true, y_pred)
 
+    groups = [s.cluster for s in samples]
     label_to_int = {"A": 0, "B": 1, "tie": 2}
     yt_arr = np.asarray([label_to_int[x] for x in y_true])
     yp_arr = np.asarray([label_to_int[x] for x in y_pred])
@@ -190,6 +196,7 @@ def compute_pairwise_metrics(
         n_bootstrap=n_bootstrap,
         confidence_level=confidence_level,
         seed=seed,
+        groups=groups,
     )
     kappa_ci = bootstrap_ci(
         yt_arr,
@@ -198,6 +205,7 @@ def compute_pairwise_metrics(
         n_bootstrap=n_bootstrap,
         confidence_level=confidence_level,
         seed=seed + 1,
+        groups=groups,
     )
 
     return ClassificationMetrics(
@@ -209,4 +217,58 @@ def compute_pairwise_metrics(
         cohens_kappa=round(kappa, 4),
         accuracy_ci=acc_ci,
         kappa_ci=kappa_ci,
+    )
+
+
+def compute_slices(
+    dimension: str, values: Sequence[str], y_true: Sequence[str], y_pred: Sequence[str]
+) -> list[SliceMetrics]:
+    """Agreement within each value of one dimension, such as every question category."""
+    rows: dict[str, list[tuple[str, str]]] = {}
+    for value, truth, predicted in zip(values, y_true, y_pred, strict=True):
+        rows.setdefault(value, []).append((truth, predicted))
+    slices = []
+    for value, pairs in sorted(rows.items()):
+        truths, predictions = [t for t, _ in pairs], [p for _, p in pairs]
+        slices.append(
+            SliceMetrics(
+                dimension=dimension,
+                value=value,
+                n_samples=len(pairs),
+                accuracy=round(float(accuracy_score(truths, predictions)), 4),
+                cohens_kappa=round(_safe_kappa(truths, predictions), 4),
+            )
+        )
+    return slices
+
+
+def compute_reference_points(
+    samples: list[PairwiseSample], judgments: list[PairwiseJudgment]
+) -> ReferencePoints:
+    """Agreement between people, and the score of the rule "the longer answer wins".
+
+    A judge cannot be expected to match people more often than people match each other, and it
+    has to beat a rule that never reads the answers.
+    """
+    truth = [s.human_preference for s in samples]
+    longer = ["A" if len(s.response_a) >= len(s.response_b) else "B" for s in samples]
+    voter_voter, judge_voter, unanimous = [], [], []
+    for s, j in zip(samples, judgments, strict=True):
+        n = s.n_votes
+        if n < 2:
+            continue
+        voter_voter.append(sum(v * (v - 1) for v in s.votes.values()) / (n * (n - 1)))
+        judge_voter.append(s.votes.get(j.final_preference, 0) / n)
+        unanimous.append(max(s.votes.values()) == n)
+
+    def _mean(values: Sequence[float]) -> float | None:
+        return round(float(np.mean(values)), 4) if values else None
+
+    return ReferencePoints(
+        n_multi_vote_pairs=len(unanimous),
+        unanimous_rate=_mean(unanimous),
+        voter_voter_agreement=_mean(voter_voter),
+        judge_voter_agreement=_mean(judge_voter),
+        longer_answer_accuracy=round(float(accuracy_score(truth, longer)), 4),
+        longer_answer_kappa=round(_safe_kappa(truth, longer), 4),
     )

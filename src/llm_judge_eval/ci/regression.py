@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from llm_judge_eval.schemas import (
     EvaluationReport,
@@ -15,17 +15,26 @@ from llm_judge_eval.stats.significance import mcnemar_test, paired_permutation_t
 MIN_PAIRED_SAMPLES = 5
 
 
+def _groups[JudgmentT: PointwiseJudgment | PairwiseJudgment](
+    judgments: Mapping[str, JudgmentT], ids: Sequence[str]
+) -> list[str]:
+    return [judgments[i].group_id or i for i in ids]
+
+
 class PairedComparison:
     """Tests whether the candidate's per-sample results differ from the baseline's.
 
-    Correctness uses McNemar's test. Pointwise Brier errors use a sign-flip permutation test.
+    Correctness uses McNemar's test, which assumes independent samples. When samples share a
+    question, it uses a permutation test that flips whole questions instead. Pointwise Brier
+    errors always use a permutation test, by question where there is one.
     A test is skipped when labels are missing or fewer than `MIN_PAIRED_SAMPLES` pairs exist.
     """
 
     def __init__(
         self, baseline: EvaluationReport, candidate: EvaluationReport, *, alpha: float
     ) -> None:
-        self.tests: list[SignificanceTestResult] = []
+        self._verdicts: SignificanceTestResult | None = None
+        self._probabilities: SignificanceTestResult | None = None
         if baseline.mode != candidate.mode:
             return
         if candidate.mode == "pointwise":
@@ -40,23 +49,39 @@ class PairedComparison:
                 alpha,
             )
 
-    def confirms_regression(self, test_name: str) -> bool:
-        """Whether `test_name` supports a drop. A test that could not run counts as support."""
-        matching = [t for t in self.tests if t.test_name == test_name]
-        return not matching or any(
-            t.statistically_significant and t.candidate_worse for t in matching
-        )
+    @property
+    def tests(self) -> list[SignificanceTestResult]:
+        """The tests that could run."""
+        return [t for t in (self._verdicts, self._probabilities) if t is not None]
+
+    @property
+    def confirms_worse_verdicts(self) -> bool:
+        return self._supports_drop(self._verdicts)
+
+    @property
+    def confirms_worse_probabilities(self) -> bool:
+        return self._supports_drop(self._probabilities)
+
+    @staticmethod
+    def _supports_drop(test: SignificanceTestResult | None) -> bool:
+        """A test that could not run counts as support: missing evidence is not good news."""
+        return test is None or bool(test.statistically_significant and test.candidate_worse)
 
     def _test_correctness[JudgmentT: PointwiseJudgment | PairwiseJudgment](
         self, before: Mapping[str, JudgmentT], after: Mapping[str, JudgmentT], alpha: float
     ) -> None:
-        pairs = [(before[i].is_correct, after[i].is_correct) for i in sorted(before.keys() & after)]
+        common = sorted(before.keys() & after)
+        pairs = [(before[i].is_correct, after[i].is_correct) for i in common]
         if len(pairs) < MIN_PAIRED_SAMPLES or any(b is None or a is None for b, a in pairs):
             return
         old, new = [int(bool(b)) for b, _ in pairs], [int(bool(a)) for _, a in pairs]
-        result = mcnemar_test(old, new, alpha=alpha)
+        if any(after[i].group_id for i in common):
+            result = paired_permutation_test(old, new, alpha=alpha, groups=_groups(after, common))
+            result.test_name = "verdicts_permutation_by_group"
+        else:
+            result = mcnemar_test(old, new, alpha=alpha)
         result.candidate_worse = sum(new) < sum(old)
-        self.tests.append(result)
+        self._verdicts = result
 
     def _test_brier_errors(
         self,
@@ -70,6 +95,6 @@ class PairedComparison:
         new = [a for _, a in pairs if a is not None]
         if len(pairs) < MIN_PAIRED_SAMPLES or not len(old) == len(new) == len(pairs):
             return
-        result = paired_permutation_test(old, new, alpha=alpha)
+        result = paired_permutation_test(old, new, alpha=alpha, groups=_groups(after, common))
         result.candidate_worse = sum(new) > sum(old)
-        self.tests.append(result)
+        self._probabilities = result

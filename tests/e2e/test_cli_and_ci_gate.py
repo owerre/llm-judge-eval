@@ -12,6 +12,7 @@ from typer.testing import CliRunner
 from llm_judge_eval.cli import app
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = REPO_ROOT / "tests" / "fixtures"
 runner = CliRunner()
 
 
@@ -19,13 +20,13 @@ runner = CliRunner()
 def test_cli_evaluate_and_ci_gate_pass_and_regression_fail(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.chdir(REPO_ROOT)
+    monkeypatch.chdir(FIXTURES)
 
     # 1. Generate a fresh baseline via CLI `evaluate`
     base_dir = tmp_path / "baseline"
     res_eval = runner.invoke(
         app,
-        ["evaluate", "--config", "configs/ci_gate.yaml", "--output-dir", str(base_dir)],
+        ["evaluate", "--config", "configs/pointwise.yaml", "--output-dir", str(base_dir)],
     )
     assert res_eval.exit_code == 0, res_eval.output
     baseline_json = base_dir / "report.json"
@@ -39,7 +40,7 @@ def test_cli_evaluate_and_ci_gate_pass_and_regression_fail(
         [
             "ci-gate",
             "--config",
-            "configs/ci_gate.yaml",
+            "configs/pointwise.yaml",
             "--baseline",
             str(baseline_json),
             "--output-dir",
@@ -50,7 +51,7 @@ def test_cli_evaluate_and_ci_gate_pass_and_regression_fail(
     assert (ci_pass_dir / "gate.json").exists()
 
     # 3. Create a degraded candidate config (high noise + negative shift) -> must FAIL (exit code 1)
-    degraded_cfg = yaml.safe_load((REPO_ROOT / "configs/ci_gate.yaml").read_text(encoding="utf-8"))
+    degraded_cfg = yaml.safe_load((FIXTURES / "configs/pointwise.yaml").read_text(encoding="utf-8"))
     degraded_cfg["RUN_NAME"] = "degraded-candidate"
     degraded_cfg["provider"]["MOCK_NOISE_STD"] = 1.8
     degraded_cfg["provider"]["MOCK_QUALITY_SHIFT"] = -1.2
@@ -76,8 +77,8 @@ def test_cli_evaluate_and_ci_gate_pass_and_regression_fail(
 
 @pytest.mark.e2e
 def test_cli_inspect_rubric(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.chdir(REPO_ROOT)
-    res = runner.invoke(app, ["inspect-rubric", "rubrics/pointwise_faithfulness_v1.yaml"])
+    monkeypatch.chdir(FIXTURES)
+    res = runner.invoke(app, ["inspect-rubric", "rubrics/pointwise.yaml"])
     assert res.exit_code == 0, res.output
     assert "factual_grounding" in res.output
 
