@@ -137,6 +137,8 @@ Calibration changes the confidence, not how many answers GPT-4 gets right:
 | Brier score (lower is better) | 0.141 | **0.128** |
 | Accuracy | 82.7% | 82.7% |
 
+**Expected calibration error** is the average gap between how sure the judge is and how often people preferred the answer. **Brier score** is the average squared gap between its score and what people decided, so confident mistakes cost the most. For both, 0 is perfect. Giving every answer the same average score would get a Brier score of 0.248.
+
 ### Does the gate block a worse judge?
 
 Yes. `make blocked-demo` replaces GPT-4 with the rule "the longer answer wins". Accuracy falls by 19 points, the test confirms the drop, and the build fails.
