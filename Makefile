@@ -1,4 +1,4 @@
-.PHONY: install lint format typecheck test test-cov eval-demo compare-judges ci-gate blocked-demo update-baselines data plots check clean
+.PHONY: install lint format typecheck test test-cov eval-demo compare-judges ci-gate blocked-demo update-baselines data notebook check clean
 
 VENV := .venv/bin
 
@@ -6,10 +6,10 @@ install:
 	uv sync --locked --extra dev
 
 lint:
-	$(VENV)/ruff check src tests scripts
+	$(VENV)/ruff check src tests scripts notebooks
 
 format:
-	$(VENV)/ruff format src tests scripts
+	$(VENV)/ruff format src tests scripts notebooks
 
 typecheck:
 	$(VENV)/mypy
@@ -48,9 +48,9 @@ data:
 	uv run --locked --with pandas --with pyarrow python scripts/build_mt_bench.py
 	$(VENV)/python scripts/build_haiku_ratings.py
 
-# Redraws docs/plots/ from the committed baselines.
-plots:
-	uv run --locked --with matplotlib python scripts/make_plots.py
+# Runs the notebook from top to bottom, and redraws docs/plots/. Needs no API key.
+notebook:
+	$(VENV)/jupyter nbconvert --to notebook --execute --inplace notebooks/analysis.ipynb
 
 check: lint typecheck test
 

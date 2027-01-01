@@ -33,7 +33,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+notebook = [
+    "ipykernel>=6.29.0",
+    "matplotlib>=3.9.0",
+    "nbconvert>=7.16.0",
+    "pandas>=2.2.0",
+]
 dev = [
+    "llm-judge-eval[notebook]",
     "mypy>=1.13.0",
     "pre-commit>=4.0.0",
     "pytest>=8.3.0",
@@ -56,6 +63,7 @@ src = ["src", "tests"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 ignore = ["B008"]
+per-file-ignores = { "notebooks/*" = ["E402"] }
 
 [tool.mypy]
 python_version = "3.12"

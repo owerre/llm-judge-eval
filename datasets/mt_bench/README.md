@@ -11,6 +11,7 @@ Six chat models answered 80 questions, each with a follow-up. 65 people compared
 | `verdicts/gpt4_pairwise.jsonl` | 1,814 | GPT-4's verdict on each pair, and whether it changed when the answers swapped places |
 | `verdicts/gpt4_pointwise.jsonl` | 941 | The share of GPT-4's comparisons each answer won |
 | `verdicts/haiku_pairwise.jsonl` | 1,814 | Claude Haiku 5.5's verdict on each pair, in the same form. We ran it in December 2026; it is not part of MT-Bench |
+| `verdicts/haiku_orders.jsonl` | 1,814 | Haiku's verdict with each answer shown first, and what the two calls cost. `A` always means answer A |
 | `verdicts/haiku_pointwise.jsonl` | 941 | The share of Haiku's comparisons each answer won, on the 1,814 pairs people voted on |
 | `verdicts/longer_answer_pairwise.jsonl` | 1,814 | A rule that uses no model: the longer answer wins |
 

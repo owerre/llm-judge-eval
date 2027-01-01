@@ -65,7 +65,10 @@ make eval-demo        # evaluate GPT-4 against people; writes artifacts/*/report
 make compare-judges   # put GPT-4 and Claude Haiku 5.5 side by side
 make ci-gate          # compare GPT-4 with its committed baselines, as CI does
 make blocked-demo     # swap in a worse judge; the gate should print FAIL and block it
+make notebook         # run the full analysis and redraw the charts below
 ```
+
+**To read the full analysis, open [`notebooks/analysis.ipynb`](notebooks/analysis.ipynb).** It covers the human ceiling, which judge is better, length and order bias, weak topics, calibration, which verdicts can skip a person, and how small a drop the gate can find.
 
 ## Results
 
@@ -82,6 +85,11 @@ On average, yes. Both judges agree with a person as often as another person does
 | Haiku 5.5 with one person | 67.5% |
 
 **Why not over 80%, as in the MT-Bench paper?** Here a tie counts as an answer. Over all votes with ties left out, GPT-4 agrees with a person 86% of the time, Haiku 85%, and two people 83%.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/plots/voters-dark.svg">
+  <img src="docs/plots/voters-light.svg" alt="Accuracy by how united the voters were. Both judges match the most common vote on 82 to 83 percent of pairs where all voters agree. Where voters disagree, GPT-4 falls to 47 percent and Haiku 5.5 to 37 percent." width="680">
+</picture>
 
 ### Which judge is better?
 
@@ -105,8 +113,13 @@ The judges used different prompts: GPT-4 had MT-Bench's own, and Haiku had [the 
 
 - **When people are split.** Both match the vote on about 82% of pairs where every voter agreed. Where voters disagreed, GPT-4 matches 47% and Haiku 37%. Send close calls to a person.
 - **On code and writing.** These are among the weakest topics for both, with kappa of 0.40 or less.
-- **When the order matters.** Judging one order only would hide the verdicts that change.
+- **When the order matters.** When Haiku reversed its verdict, it chose whichever answer came first 79 times and the second 40 times. Judging both orders adds 2 points of accuracy for twice the price: \$0.78 instead of \$0.39 per 1,000 pairs.
 - **When one answer is longer.** At the same human vote, both still lean toward the longer answer, GPT-4 more than Haiku.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/plots/length-dark.svg">
+  <img src="docs/plots/length-light.svg" alt="How often the winner was the longer answer, by length gap. GPT-4 is above people at every gap. Haiku 5.5 stays close to people." width="680">
+</picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/plots/topics-dark.svg">
@@ -119,6 +132,23 @@ The judges used different prompts: GPT-4 had MT-Bench's own, and Haiku had [the 
 </picture>
 
 When a judge and people disagree, one of them called it a tie in 79% of cases for GPT-4 and 78% for Haiku. They picked opposite winners on only 7% and 8% of all pairs.
+
+### Which verdicts can skip a person?
+
+The ones where both judges agree. We chose that rule on the 24 `dev` questions and checked it on the other 56:
+
+| On the 56 `eval` questions | Decided without a person | Match people |
+| :--- | ---: | ---: |
+| Accept every Haiku verdict | 100% | 65.9% |
+| Accept when both orders give the same verdict | 91.0% | 67.3% |
+| **Accept when both judges agree** | **74.8%** | **75.0%** |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/plots/policies-dark.svg">
+  <img src="docs/plots/policies-light.svg" alt="Rules for accepting a verdict without a person. Asking a second judge raises the match with people to 75 percent on 75 percent of pairs. Asking only for a second order barely helps." width="680">
+</picture>
+
+These are also the easier pairs: two people agree on 71% of them, against 67% overall. Counting every split between the judges as a tie, with no person involved, does not help (67.5%).
 
 ### Can their confidence be trusted?
 
@@ -155,6 +185,13 @@ GPT-4's scores use extra pairs that Haiku has not judged. When both are scored o
 ### Does the gate block a worse judge?
 
 Yes. `make blocked-demo` replaces GPT-4 with the rule "the longer answer wins". Accuracy falls by 19 points, the test confirms the drop, and the build fails.
+
+It can miss a slightly worse one. With 80 questions, it reliably finds drops of about 4 points, for a change as large as swapping GPT-4 for Haiku. Finding 2 points takes about 326 questions. Smaller changes flip fewer verdicts, so smaller drops show up sooner.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/plots/smallest-drop-dark.svg">
+  <img src="docs/plots/smallest-drop-light.svg" alt="The smallest accuracy drop found 4 times out of 5, by number of questions: 11.4 points with 10 questions and 4.0 points with 80. The 2-point limit is reached at about 326 questions." width="680">
+</picture>
 
 ## Use your own data and model
 
@@ -236,13 +273,15 @@ llm-judge-eval/
 │   ├── judge/            # PointwiseJudge, PairwiseJudge, reply parsing
 │   ├── stats/            # Metrics, human ceiling, calibration, bias, significance
 │   ├── ci/               # QualityGate and the comparison with the baseline
-│   └── reporting/        # JSON and Markdown reports
+│   ├── analysis.py       # JudgeComparison and DropPlanner, used by the notebook
+│   └── reporting/        # JSON and Markdown reports, and the charts
 ├── configs/              # Evaluation settings and limits
 ├── datasets/mt_bench/    # Human votes and recorded verdicts
 ├── rubrics/              # Judge prompts and scoring criteria
 ├── baselines/            # Last accepted reports
-├── scripts/              # Rebuilds the dataset and redraws the plots
-├── docs/plots/           # Plots drawn from the baselines
+├── scripts/              # Rebuilds the dataset
+├── notebooks/            # analysis.ipynb: the full study, with its results
+├── docs/plots/           # Charts drawn by the notebook
 └── tests/                # Unit, integration, and end-to-end tests
 ```
 

@@ -20,7 +20,7 @@ jobs:
         run: uv sync --locked --extra dev
 
       - name: Lint (Ruff)
-        run: .venv/bin/ruff check src tests scripts
+        run: .venv/bin/ruff check src tests scripts notebooks
 
       - name: Typecheck (mypy)
         run: .venv/bin/mypy

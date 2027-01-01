@@ -1,32 +1,23 @@
-"""Draw the README plots from the committed baselines and saved verdicts.
-
-Usage: make plots
-
-Each plot is written twice, for GitHub's light and dark themes.
-"""
+"""Charts for the notebook and the README, in GitHub's light and dark themes."""
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
+from matplotlib.ticker import PercentFormatter
 
-from llm_judge_eval.config import load_config
-from llm_judge_eval.datasets import load_pairwise_dataset
-from llm_judge_eval.pipeline import run_evaluation
-from llm_judge_eval.reporting import load_report
 from llm_judge_eval.schemas import EvaluationReport, PairwiseSample
 from llm_judge_eval.stats import bootstrap_ci
 from llm_judge_eval.stats.metrics import safe_kappa
 
-ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "docs" / "plots"
 LABELS = ("A", "B", "tie")
 
 
@@ -89,15 +80,6 @@ def _panel(theme: Theme, size: tuple[float, float], title: str, note: str) -> tu
     return fig, ax
 
 
-def _save(fig: Figure, name: str, theme: Theme) -> None:
-    path = OUT / f"{name}-{theme.name}.svg"
-    fig.savefig(path, metadata={"Date": None})
-    plt.close(fig)
-    # Matplotlib ends some lines with spaces, which the pre-commit checks reject.
-    lines = path.read_text(encoding="utf-8").splitlines()
-    path.write_text("\n".join(line.rstrip() for line in lines) + "\n", encoding="utf-8")
-
-
 def _by_score(scores: np.ndarray, passed: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Share people preferred at each score. Raw scores only take the values 0%, 10%, ... 100%."""
     levels = np.round(scores, 1)
@@ -116,7 +98,7 @@ def _by_group(
     )
 
 
-def plot_calibration(reports: dict[str, EvaluationReport], theme: Theme) -> None:
+def plot_calibration(reports: dict[str, EvaluationReport], theme: Theme = LIGHT) -> Figure:
     fig, ax = _panel(
         theme,
         (7.4, 7.0),
@@ -162,7 +144,7 @@ def plot_calibration(reports: dict[str, EvaluationReport], theme: Theme) -> None
     ax.set_xlabel("How sure the judge is", color=theme.muted)
     ax.set_ylabel("How often people preferred the answer", color=theme.muted)
     ax.legend(loc="upper left", frameon=False, labelcolor=theme.ink, fontsize=10)
-    _save(fig, "calibration", theme)
+    return fig
 
 
 def _topic_kappas(
@@ -201,8 +183,8 @@ def plot_topics(
     gpt4: EvaluationReport,
     haiku: EvaluationReport,
     samples: dict[str, PairwiseSample],
-    theme: Theme,
-) -> None:
+    theme: Theme = LIGHT,
+) -> Figure:
     first, second = _topic_kappas(gpt4, samples), _topic_kappas(haiku, samples)
     rule = _longer_rule_kappas(samples)
     topics = sorted(first, key=lambda topic: first[topic][0])
@@ -258,12 +240,12 @@ def plot_topics(
     fig.legend(
         loc="outside lower center", ncols=3, frameon=False, labelcolor=theme.ink, fontsize=10
     )
-    _save(fig, "topics", theme)
+    return fig
 
 
 def plot_confusion(
-    reports: dict[str, EvaluationReport], samples: dict[str, PairwiseSample], theme: Theme
-) -> None:
+    reports: dict[str, EvaluationReport], samples: dict[str, PairwiseSample], theme: Theme = LIGHT
+) -> Figure:
     """One matrix with a bar per judge in each cell. One flat color per judge; height is size."""
     fig, ax = _panel(
         theme,
@@ -309,29 +291,169 @@ def plot_confusion(
     fig.legend(
         loc="outside lower center", ncols=2, frameon=False, labelcolor=theme.ink, fontsize=10
     )
-    _save(fig, "confusion", theme)
+    return fig
 
 
-def main() -> None:
-    matplotlib.use("svg")
-    matplotlib.rcParams["svg.hashsalt"] = "llm-judge-eval"
-    matplotlib.rcParams["font.family"] = "DejaVu Sans"
-    OUT.mkdir(parents=True, exist_ok=True)
-    pairwise = load_report(ROOT / "baselines/pairwise_gpt4.json")
-    pointwise = load_report(ROOT / "baselines/pointwise_gpt4.json")
-    haiku = run_evaluation(
-        load_config(ROOT / "configs/pairwise_haiku_recorded.yaml"), base_dir=ROOT
+def plot_by_voters(intervals: Mapping[str, pd.DataFrame], theme: Theme = LIGHT) -> Figure:
+    """Each judge's accuracy by how united the voters were. Frames hold estimate, lower, upper."""
+    fig, ax = _panel(
+        theme,
+        (7.4, 4.4),
+        "Judges struggle on the pairs that divide people",
+        "Share of verdicts that match the most common vote, with 95% intervals",
     )
-    haiku_ratings = run_evaluation(
-        load_config(ROOT / "configs/pointwise_haiku_recorded.yaml"), base_dir=ROOT
+    for side, ((name, rows), color) in enumerate(
+        zip(intervals.items(), (theme.judge, theme.second), strict=True)
+    ):
+        x = np.arange(len(rows)) + (side - 0.5) * 0.36
+        ax.bar(x, rows["estimate"], width=0.32, color=color, label=name)
+        ax.vlines(x, rows["lower"], rows["upper"], color=theme.ink, linewidth=1.2)
+        for xi, value, top in zip(x, rows["estimate"], rows["upper"], strict=True):
+            ax.annotate(
+                f"{value:.0%}",
+                (xi, top),
+                xytext=(0, 4),
+                textcoords="offset points",
+                ha="center",
+                color=theme.ink,
+                fontsize=10.5,
+            )
+    labels = list(next(iter(intervals.values())).index)
+    ax.set_xticks(np.arange(len(labels)), labels)
+    ax.tick_params(axis="x", labelcolor=theme.ink)
+    ax.set_ylim(0, 1.0)
+    ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    ax.grid(axis="y", color=theme.grid, linewidth=0.8)
+    fig.legend(
+        loc="outside lower center", ncols=2, frameon=False, labelcolor=theme.ink, fontsize=10
     )
-    dataset = load_pairwise_dataset(ROOT / "datasets/mt_bench/pairwise.jsonl")
-    samples = {s.sample_id: s for s in dataset}
-    for theme in (LIGHT, DARK):
-        plot_calibration({"GPT-4": pointwise, "Haiku 5.5": haiku_ratings}, theme)
-        plot_topics(pairwise, haiku, samples, theme)
-        plot_confusion({"GPT-4": pairwise, "Haiku 5.5": haiku}, samples, theme)
+    return fig
 
 
-if __name__ == "__main__":
-    main()
+def plot_length(rates: pd.DataFrame, theme: Theme = LIGHT) -> Figure:
+    """How often people and each judge pick the longer answer, by how much longer it is."""
+    fig, ax = _panel(
+        theme,
+        (7.4, 4.4),
+        "GPT-4 favors long answers more than people do",
+        "Share of winners that were the longer answer. 50% means length does not matter",
+    )
+    x = np.arange(len(rates))
+    styles = ((theme.ink, "s"), (theme.judge, "o"), (theme.second, "D"))
+    for name, (color, marker) in zip(rates.columns, styles, strict=True):
+        ax.plot(
+            x,
+            rates[name],
+            color=color,
+            marker=marker,
+            markersize=7.5,
+            linewidth=2.2,
+            markeredgecolor=theme.surface,
+            label=name,
+        )
+    ax.axhline(0.5, color=theme.muted, linewidth=1.2, linestyle=(0, (4, 4)))
+    ax.set_xticks(x, list(rates.index))
+    ax.set_xlabel("How much longer the longer answer is", color=theme.muted)
+    ax.set_ylim(0.45, 0.9)
+    ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    ax.grid(axis="y", color=theme.grid, linewidth=0.8)
+    ax.legend(loc="upper left", frameon=False, labelcolor=theme.ink, fontsize=10)
+    return fig
+
+
+def plot_policies(policies: pd.DataFrame, chosen: str, theme: Theme = LIGHT) -> Figure:
+    """Share of verdicts accepted without a person against how often those match people."""
+    fig, ax = _panel(
+        theme,
+        (7.4, 4.4),
+        "A second judge is a better filter than a second order",
+        "Each dot is a rule for accepting Haiku's verdict without asking a person",
+    )
+    for name, row in policies.iterrows():
+        x, y = row["accepted"], row["agrees with people"]
+        picked = name == chosen
+        ax.scatter(
+            x,
+            y,
+            s=110 if picked else 70,
+            color=theme.judge if picked else theme.other,
+            edgecolor=theme.surface,
+            zorder=3,
+        )
+        above = name != "Same verdict, and a clear winner"
+        beside = name == "Both judges agree"
+        ax.annotate(
+            str(name),
+            (x, y),
+            xytext=(11, 0) if beside else (0, 11 if above else -12),
+            textcoords="offset points",
+            ha="left" if beside else "center",
+            va="center" if beside else "bottom" if above else "top",
+            color=theme.ink,
+            fontsize=9.5,
+            fontweight="bold" if picked else "normal",
+        )
+    ax.set(xlim=(0.55, 1.1), ylim=(0.62, 0.79))
+    ax.set_xticks([0.6, 0.7, 0.8, 0.9, 1.0])
+    for axis in (ax.xaxis, ax.yaxis):
+        axis.set_major_formatter(PercentFormatter(1, decimals=0))
+    ax.grid(color=theme.grid, linewidth=0.8)
+    ax.set_xlabel("Pairs decided without a person", color=theme.muted)
+    ax.set_ylabel("Accepted verdicts that match people", color=theme.muted)
+    return fig
+
+
+def plot_smallest_drop(
+    drops: pd.Series, marks: Mapping[int, str], limit: float, theme: Theme = LIGHT
+) -> Figure:
+    """The smallest accuracy drop a paired test can find, by number of questions."""
+    fig, ax = _panel(
+        theme,
+        (7.4, 4.4),
+        "80 questions will miss most 2-point drops",
+        "Smallest accuracy drop found 4 times out of 5, by number of questions",
+    )
+    ax.plot(drops.index, drops, color=theme.judge, linewidth=2.4)
+    ax.axhline(limit, color=theme.second, linewidth=1.6, linestyle=(0, (4, 4)))
+    ax.annotate(
+        f"The gate's limit: {limit:.0%}",
+        (drops.index[-1], limit),
+        xytext=(0, -6),
+        textcoords="offset points",
+        ha="right",
+        va="top",
+        color=theme.ink,
+        fontsize=10,
+    )
+    for questions, label in marks.items():
+        value = drops[questions]
+        ax.scatter(questions, value, s=70, color=theme.judge, edgecolor=theme.surface, zorder=3)
+        ax.annotate(
+            f"{label}: {value * 100:.1f} points",
+            (questions, value),
+            xytext=(9, 5),
+            textcoords="offset points",
+            color=theme.ink,
+            fontsize=10,
+        )
+    ax.set(xlim=(0, drops.index[-1] + 5), ylim=(0, 0.13))
+    ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    ax.grid(color=theme.grid, linewidth=0.8)
+    ax.set_xlabel("Questions in the test set", color=theme.muted)
+    ax.set_ylabel("Smallest drop found", color=theme.muted)
+    return fig
+
+
+def save_readme_plots(charts: Mapping[str, Callable[[Theme], Figure]], folder: Path) -> None:
+    """Write each README chart twice, for GitHub's light and dark themes."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, draw in charts.items():
+        for theme in (LIGHT, DARK):
+            path = folder / f"{name}-{theme.name}.svg"
+            fig = draw(theme)
+            with plt.rc_context({"svg.hashsalt": "llm-judge-eval"}):
+                fig.savefig(path, metadata={"Date": None})
+            plt.close(fig)
+            # Matplotlib ends some lines with spaces, which the pre-commit checks reject.
+            lines = path.read_text(encoding="utf-8").splitlines()
+            path.write_text("\n".join(line.rstrip() for line in lines) + "\n", encoding="utf-8")
