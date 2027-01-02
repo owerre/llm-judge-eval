@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 import numpy as np
 from scipy.stats import spearmanr
@@ -72,6 +72,38 @@ def safe_kappa(
         return 1.0 if list(y_true) == list(y_pred) else 0.0
     val = float(cohen_kappa_score(y_true, y_pred, weights=weights))
     return 0.0 if np.isnan(val) else val
+
+
+def krippendorff_alpha_nominal(vote_counts: Sequence[Mapping[str, int]]) -> float | None:
+    """Nominal Krippendorff's alpha for categorical items with variable numbers of raters.
+
+    Items with fewer than two votes are ignored because they carry no inter-rater pair.
+    Returns None when no multi-vote items exist or expected disagreement is zero.
+    """
+    multi = [counts for counts in vote_counts if sum(counts.values()) >= 2]
+    if not multi:
+        return None
+
+    totals_by_label: dict[str, int] = {}
+    n_total = 0
+    observed_num = 0.0
+    for counts in multi:
+        m_i = sum(counts.values())
+        n_total += m_i
+        disagree_i = m_i * m_i - sum(v * v for v in counts.values())
+        observed_num += disagree_i / (m_i - 1)
+        for label, count in counts.items():
+            totals_by_label[label] = totals_by_label.get(label, 0) + count
+
+    if n_total < 2:
+        return None
+    d_o = observed_num / n_total
+    d_e = (n_total * n_total - sum(v * v for v in totals_by_label.values())) / (
+        n_total * (n_total - 1)
+    )
+    if d_e <= 0.0:
+        return 1.0 if d_o == 0.0 else None
+    return round(float(1.0 - d_o / d_e), 4)
 
 
 def compute_pointwise_metrics(

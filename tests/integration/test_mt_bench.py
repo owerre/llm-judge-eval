@@ -107,6 +107,7 @@ def test_published_haiku_results_reproduce(pairwise: EvaluationReport) -> None:
     assert haiku.reference is not None
     assert haiku.reference.judge_voter_agreement == pytest.approx(0.675, abs=1e-3)
     assert haiku.bias.position_flip_rate == pytest.approx(0.097, abs=1e-3)
+    assert haiku.bias.position_flip_rate is not None
     assert pairwise.bias.position_flip_rate is not None
     assert haiku.bias.position_flip_rate < pairwise.bias.position_flip_rate
 

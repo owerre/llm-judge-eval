@@ -17,7 +17,7 @@ from llm_judge_eval.schemas import (
     SignificanceTestResult,
 )
 from llm_judge_eval.stats import bootstrap_ci, paired_permutation_test
-from llm_judge_eval.stats.metrics import safe_kappa
+from llm_judge_eval.stats.metrics import krippendorff_alpha_nominal, safe_kappa
 
 CHOICES: tuple[PairwisePreference, ...] = ("A", "B", "tie")
 RowStatistic = Callable[[pd.DataFrame], float]
@@ -70,6 +70,8 @@ class JudgeComparison:
                     "split": s.split,
                     "topic": s.category,
                     "turn": s.metadata.get("turn"),
+                    "model_a": s.metadata.get("model_a"),
+                    "model_b": s.metadata.get("model_b"),
                     "people": s.human_preference,
                     "voters": voters,
                     "n_votes": s.n_votes,
@@ -143,6 +145,56 @@ class JudgeComparison:
                 right[name].append(score)
         return pd.Series({name: float(np.mean(values)) for name, values in right.items()})
 
+    def krippendorff_alpha(self, rows: pd.DataFrame | None = None) -> float | None:
+        """Chance-corrected inter-rater reliability (nominal Krippendorff's alpha)."""
+        table = self.pairs if rows is None else rows
+        votes: list[dict[str, int]] = [
+            {str(choice): int(row[f"votes_{choice}"]) for choice in CHOICES}
+            for row in table.to_dict("records")
+        ]
+        return krippendorff_alpha_nominal(votes)
+
+    def model_win_rates(self, rows: pd.DataFrame | None = None) -> pd.DataFrame:
+        """Per-model win rate (win + 0.5 * tie) for people and each judge, with clustered p."""
+        table = self.pairs if rows is None else rows
+        models = sorted(
+            {str(m) for m in pd.concat([table["model_a"], table["model_b"]]).dropna().unique()}
+        )
+        records = []
+        for model in models:
+            sub = table[(table["model_a"] == model) | (table["model_b"] == model)]
+            if sub.empty:
+                continue
+
+            def _scores(col: str, frame: pd.DataFrame = sub, target: str = model) -> np.ndarray:
+                wins_a = (frame["model_a"] == target) & (frame[col] == "A")
+                wins_b = (frame["model_b"] == target) & (frame[col] == "B")
+                return np.asarray(
+                    np.where(frame[col] == "tie", 0.5, np.where(wins_a | wins_b, 1.0, 0.0)),
+                    dtype=np.float64,
+                )
+
+            human_scores = _scores("people")
+            entry: dict[str, object] = {
+                "model": model,
+                "pairs": len(sub),
+                "People": float(human_scores.mean()),
+            }
+            groups = sub["question"].tolist()
+            for judge in self.judges:
+                judge_scores = _scores(judge)
+                test = paired_permutation_test(
+                    human_scores.tolist(),
+                    judge_scores.tolist(),
+                    groups=groups,
+                    seed=self._seed,
+                )
+                entry[judge] = float(judge_scores.mean())
+                entry[f"{judge} vs people"] = float(judge_scores.mean() - human_scores.mean())
+                entry[f"{judge} p"] = float(test.p_value)
+            records.append(entry)
+        return pd.DataFrame(records).set_index("model")
+
     def picks_longer(self, rows: pd.DataFrame | None = None) -> pd.DataFrame:
         """How often each side chose the longer answer, when it chose a winner at all."""
         table = self.pairs if rows is None else rows
@@ -187,7 +239,12 @@ class JudgeComparison:
 
 
 class DropPlanner:
-    """How small a drop in accuracy a paired comparison can find, given the number of questions."""
+    """How small a drop in accuracy a paired comparison can find, given the number of questions.
+
+    Uses a two-sided normal approximation over per-question accuracy differences. For small
+    question counts (e.g., 10 questions per topic), treat the required count as a rough lower
+    bound because both t-quantiles and the sample variance add extra uncertainty.
+    """
 
     def __init__(
         self,

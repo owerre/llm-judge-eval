@@ -68,7 +68,7 @@ make blocked-demo     # swap in a worse judge; the gate should print FAIL and bl
 make notebook         # run the full analysis and redraw the charts below
 ```
 
-**To read the full analysis, open [`notebooks/analysis.ipynb`](notebooks/analysis.ipynb).** It covers the human ceiling, which judge is better, length and order bias, weak topics, calibration, which verdicts can skip a person, and how small a drop the gate can find.
+**To read the full analysis, open [`notebooks/analysis.ipynb`](notebooks/analysis.ipynb)**, or read the decision summary in [`docs/executive_memo.md`](docs/executive_memo.md). They cover the human ceiling, which judge is better, length, order, and model-family bias, weak topics, calibration, which verdicts can skip a person, and how small a drop the gate can find.
 
 ## Results
 
@@ -81,6 +81,7 @@ On average, yes. Both judges agree with a person as often as another person does
 | Agreement on the 961 pairs with two or more votes | |
 | :--- | ---: |
 | Two people with each other | 67.2% |
+| Chance-corrected human ceiling (Krippendorff's alpha) | 0.485 |
 | GPT-4 with one person | 67.0% |
 | Haiku 5.5 with one person | 67.5% |
 
@@ -115,6 +116,7 @@ The judges used different prompts: GPT-4 had MT-Bench's own, and Haiku had [the 
 - **On code and writing.** These are among the weakest topics for both, with kappa of 0.40 or less.
 - **When the order matters.** When Haiku reversed its verdict, it chose whichever answer came first 79 times and the second 40 times. Judging both orders adds 2 points of accuracy for twice the price: \$0.78 instead of \$0.39 per 1,000 pairs.
 - **When one answer is longer.** At the same human vote, both still lean toward the longer answer, GPT-4 more than Haiku.
+- **When comparing strong models against weaker ones.** Both judges inflate `gpt-4` answers over human votes (+12.7 points for GPT-4, +11.0 points for Haiku 5.5, `p = 0.0002` for both). Head-to-head on `gpt-4` vs. `claude-v1`, GPT-4 (65.4%) and Haiku 5.5 (67.5%) are indistinguishable (`p = 0.73`), pointing to shared strong-model/polish preference rather than isolated GPT-4 self-preference.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/plots/length-dark.svg">

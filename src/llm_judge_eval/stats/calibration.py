@@ -165,8 +165,8 @@ def build_calibrator(method: CalibrationMethod) -> ScoreCalibrator:
 
 
 def cross_validated_calibration(
-    probs: Sequence[float],
-    y_true: Sequence[int],
+    probs: Sequence[float] | np.ndarray,
+    y_true: Sequence[int] | np.ndarray,
     *,
     method: CalibrationMethod = "platt",
     n_folds: int = 5,

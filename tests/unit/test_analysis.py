@@ -12,6 +12,7 @@ from llm_judge_eval.config import load_config
 from llm_judge_eval.datasets import load_pairwise_dataset
 from llm_judge_eval.pipeline import run_evaluation
 from llm_judge_eval.reporting.plots import plot_smallest_drop, save_readme_plots
+from llm_judge_eval.stats.metrics import krippendorff_alpha_nominal
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -90,6 +91,25 @@ def test_planner_needs_four_times_the_questions_for_half_the_drop() -> None:
     assert planner.smallest_drop(400) == pytest.approx(planner.smallest_drop(100) / 2)
     needed = planner.questions_needed(0.05)
     assert planner.smallest_drop(needed) <= 0.05 < planner.smallest_drop(needed - 1)
+
+
+def test_krippendorff_alpha_nominal_edge_cases_and_mt_bench(study: JudgeComparison) -> None:
+    assert krippendorff_alpha_nominal([{"A": 1, "B": 0, "tie": 0}]) is None
+    assert (
+        krippendorff_alpha_nominal([{"A": 3, "B": 0, "tie": 0}, {"A": 0, "B": 2, "tie": 0}]) == 1.0
+    )
+    alpha = study.krippendorff_alpha()
+    assert alpha is not None
+    assert alpha == pytest.approx(0.4854, abs=1e-3)
+
+
+def test_model_win_rates_detect_shared_strong_model_inflation(study: JudgeComparison) -> None:
+    rates = study.model_win_rates()
+    assert len(rates) == 6
+    assert rates.loc["gpt-4", "GPT-4 vs people"] > 0.10
+    assert rates.loc["gpt-4", "Haiku 5.5 vs people"] > 0.10
+    assert rates.loc["gpt-4", "GPT-4 p"] < 0.01
+    assert rates.loc["gpt-4", "Haiku 5.5 p"] < 0.01
 
 
 def test_readme_charts_are_redrawn_identically_for_both_themes(tmp_path: Path) -> None:
